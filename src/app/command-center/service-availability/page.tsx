@@ -192,11 +192,6 @@ export default function ServiceAvailabilityPage() {
               style={{ width: `${networkBars?.failure ?? 0}%` }}
             />
           </div>
-          {network.lowVolume ? (
-            <p className="network_card_note">
-              Low purchase volume. Health is using the last stable reading.
-            </p>
-          ) : null}
         </button>
       ) : isLoading && !data ? (
         <div className="network_card border-gray-200">
@@ -409,11 +404,6 @@ export default function ServiceAvailabilityPage() {
                     <dd>{network.lastUpdated ? new Date(network.lastUpdated).toLocaleString() : '—'}</dd>
                   </div>
                 </dl>
-                {network.lowVolume ? (
-                  <p className="network_card_note">
-                    Fewer than 10 finished purchases, so health stays on the last stable reading.
-                  </p>
-                ) : null}
                 <div className="network_checks">
                   <span className={network.platformGate.database ? 'check_ok' : 'check_bad'}>
                     Database {network.platformGate.database ? 'up' : 'down'}
