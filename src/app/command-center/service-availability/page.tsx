@@ -8,7 +8,7 @@ import '@/styles/adminServiceAvailability.css';
 import '@/styles/adminShared.css';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminServiceReliability } from '@/hooks/useAdminServiceReliability';
-import type { ReliabilityFilter } from '@/types/adminServiceReliability';
+import type { NetworkAvailability, ReliabilityFilter } from '@/types/adminServiceReliability';
 import {
   RELIABILITY_FILTERS,
   filterReliabilityProviders,
@@ -24,10 +24,22 @@ const HEALTH_ICONS = {
   offline: FaTimesCircle,
 } as const;
 
+function formatPercent(value: number | null | undefined) {
+  return value == null ? '—' : `${value}%`;
+}
+
+function networkBorder(health: NetworkAvailability['health']) {
+  if (health === 'offline') return 'border-red-200';
+  if (health === 'degraded') return 'border-orange-200';
+  if (health === 'watch') return 'border-amber-200';
+  return 'border-green-200';
+}
+
 export default function ServiceAvailabilityPage() {
   const { canAccess } = useAdminAuth();
   const canViewPage = canAccess('services.availability');
   const [activeFilter, setActiveFilter] = useState<ReliabilityFilter>('ALL');
+  const [networkOpen, setNetworkOpen] = useState(false);
 
   const { data, isLoading, isRefreshing, error, refresh } = useAdminServiceReliability({
     enabled: canViewPage,
@@ -37,6 +49,9 @@ export default function ServiceAvailabilityPage() {
     if (!data) return [];
     return filterReliabilityProviders(data.providers, activeFilter);
   }, [data, activeFilter]);
+
+  const network = data?.networkAvailability ?? null;
+  const NetworkHealthIcon = network ? HEALTH_ICONS[network.health] : FaCircle;
 
   const summary = data?.summary ?? {
     healthy: 0,
@@ -92,7 +107,7 @@ export default function ServiceAvailabilityPage() {
         <div>
           <h1>Service Availability</h1>
           <p className="page_subtitle">
-            Live BelPower provider reliability for electricity, data, cable TV, and airtime.
+            Live BelPower network and provider reliability for electricity, data, cable TV, airtime, and betting.
           </p>
         </div>
         <div className="service_page_actions">
@@ -116,6 +131,34 @@ export default function ServiceAvailabilityPage() {
           </button>
         </div>
       </div>
+
+      {network ? (
+        <button
+          type="button"
+          className={`network_card ${networkBorder(network.health)}`}
+          onClick={() => setNetworkOpen(true)}
+        >
+          <div className="network_card_top">
+            <div>
+              <p className="network_card_kicker">BelPower network</p>
+              <h2>{formatPercent(network.availabilityPercentage)}</h2>
+              <p className="network_card_hint">Last {network.windowMinutes} minutes · tap for details</p>
+            </div>
+            <div className={`service_health_status ${getReliabilityHealthConfig(network.health).statusClass}`}>
+              <NetworkHealthIcon className="service_health_icon" aria-hidden />
+              <span>{network.healthLabel}</span>
+            </div>
+          </div>
+          {network.lowVolume ? (
+            <p className="network_card_note">Low purchase volume in this window. Health is using the last stable reading.</p>
+          ) : null}
+        </button>
+      ) : isLoading && !data ? (
+        <div className="network_card border-gray-200">
+          <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+          <h2>—</h2>
+        </div>
+      ) : null}
 
       <section className="stats_section">
         {isLoading && !data
@@ -243,10 +286,95 @@ export default function ServiceAvailabilityPage() {
               );
             })
           ) : (
-            <p className="empty_fallback">No providers match this filter.</p>
+            <p className="empty_fallback">
+              {data?.providersUnavailable
+                ? 'Provider reliability is unavailable right now.'
+                : 'No providers match this filter.'}
+            </p>
           )}
         </div>
       )}
+
+      {networkOpen && network ? (
+        <div className="admin_modal_overlay" role="presentation" onClick={() => setNetworkOpen(false)}>
+          <div
+            className="admin_modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="network-availability-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="admin_modal_header">
+              <h2 id="network-availability-title">BelPower network availability</h2>
+              <button
+                type="button"
+                className="admin_modal_close"
+                onClick={() => setNetworkOpen(false)}
+                aria-label="Close dialog"
+              >
+                ×
+              </button>
+            </div>
+            <div className="admin_modal_body">
+              <p className="network_modal_copy">Rolling purchase success for live bill payments.</p>
+              <dl className="network_detail_list">
+                <div>
+                  <dt>Availability</dt>
+                  <dd>{formatPercent(network.availabilityPercentage)}</dd>
+                </div>
+                <div>
+                  <dt>Health</dt>
+                  <dd>{network.healthLabel}</dd>
+                </div>
+                <div>
+                  <dt>Success</dt>
+                  <dd>{formatPercent(network.successPercentage)}</dd>
+                </div>
+                <div>
+                  <dt>Failure</dt>
+                  <dd>{formatPercent(network.failurePercentage)}</dd>
+                </div>
+                <div>
+                  <dt>Pending</dt>
+                  <dd>{formatPercent(network.pendingPercentage)}</dd>
+                </div>
+                <div>
+                  <dt>Window</dt>
+                  <dd>Last {network.windowMinutes} minutes</dd>
+                </div>
+                <div>
+                  <dt>Sample size</dt>
+                  <dd>
+                    {network.sampleSize} purchases ({network.completed} completed, {network.failed} failed, {network.pending} pending)
+                  </dd>
+                </div>
+                <div>
+                  <dt>Cause</dt>
+                  <dd>{network.causeLabel}</dd>
+                </div>
+                <div>
+                  <dt>Last updated</dt>
+                  <dd>{network.lastUpdated ? new Date(network.lastUpdated).toLocaleString() : '—'}</dd>
+                </div>
+                {network.lowVolume ? (
+                  <div>
+                    <dt>Volume</dt>
+                    <dd>Low volume. Fewer than 10 decided purchases, so health stays on the last stable reading.</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt>Platform checks</dt>
+                  <dd>
+                    Database {network.platformGate.database ? 'up' : 'down'} · Purchases{' '}
+                    {network.platformGate.purchasesEnabled ? 'enabled' : 'paused'} · Upstream{' '}
+                    {network.platformGate.buyPowerReachable ? 'reachable' : 'unreachable'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

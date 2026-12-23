@@ -5,7 +5,11 @@ import {
   clearAdminSession,
   redirectToSignIn,
 } from '@/lib/adminAuth';
-import type { ServiceReliabilityData } from '@/types/adminServiceReliability';
+import type {
+  NetworkAvailability,
+  ProviderHealth,
+  ServiceReliabilityData,
+} from '@/types/adminServiceReliability';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -74,6 +78,62 @@ function normalizeProvider(raw: Record<string, unknown>) {
   };
 }
 
+function asHealth(value: unknown, fallback: ProviderHealth = 'healthy'): ProviderHealth {
+  const health = String(value ?? '').toLowerCase();
+  if (health === 'healthy' || health === 'watch' || health === 'degraded' || health === 'offline') {
+    return health;
+  }
+  return fallback;
+}
+
+function nullablePercent(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeNetworkAvailability(raw: unknown): NetworkAvailability | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const gate = (data.platformGate || data.platform_gate || {}) as Record<string, unknown>;
+  const health = asHealth(data.health, 'healthy');
+
+  return {
+    name: String(data.name ?? 'BelPower network'),
+    health,
+    healthLabel: String(data.healthLabel ?? data.health_label ?? health),
+    availabilityPercentage: nullablePercent(
+      data.availabilityPercentage ?? data.availability_percentage
+    ),
+    successPercentage: nullablePercent(data.successPercentage ?? data.success_percentage),
+    failurePercentage: nullablePercent(data.failurePercentage ?? data.failure_percentage),
+    pendingPercentage: toNumber(data.pendingPercentage ?? data.pending_percentage, 0),
+    windowMinutes: toNumber(data.windowMinutes ?? data.window_minutes, 60),
+    windowStartedAt: String(data.windowStartedAt ?? data.window_started_at ?? ''),
+    windowEndedAt: String(data.windowEndedAt ?? data.window_ended_at ?? ''),
+    sampleSize: toNumber(data.sampleSize ?? data.sample_size, 0),
+    decided: toNumber(data.decided, 0),
+    completed: toNumber(data.completed, 0),
+    failed: toNumber(data.failed, 0),
+    pending: toNumber(data.pending, 0),
+    excluded: toNumber(data.excluded, 0),
+    lowVolume: Boolean(data.lowVolume ?? data.low_volume),
+    platformGate: {
+      ok: Boolean(gate.ok),
+      database: Boolean(gate.database),
+      purchasesEnabled: Boolean(gate.purchasesEnabled ?? gate.purchases_enabled),
+      buyPowerReachable: Boolean(gate.buyPowerReachable ?? gate.buy_power_reachable),
+    },
+    cause:
+      data.cause === 'platform' || data.cause === 'upstream' || data.cause === 'none'
+        ? data.cause
+        : 'none',
+    causeLabel: String(data.causeLabel ?? data.cause_label ?? 'None'),
+    lastUpdated: String(data.lastUpdated ?? data.last_updated ?? ''),
+    lastStableHealth: asHealth(data.lastStableHealth ?? data.last_stable_health, health),
+  };
+}
+
 function normalizeReliabilityData(raw: Record<string, unknown>): ServiceReliabilityData {
   const providersRaw = Array.isArray(raw.providers)
     ? raw.providers
@@ -103,6 +163,10 @@ function normalizeReliabilityData(raw: Record<string, unknown>): ServiceReliabil
         : typeof raw.fetched_at === 'string'
           ? raw.fetched_at
           : new Date().toISOString(),
+    providersUnavailable: Boolean(raw.providersUnavailable ?? raw.providers_unavailable),
+    networkAvailability: normalizeNetworkAvailability(
+      raw.networkAvailability ?? raw.network_availability
+    ),
   };
 }
 

@@ -22,10 +22,44 @@ export type ReliabilitySummary = {
   total: number;
 };
 
+export type NetworkAvailabilityCause = 'none' | 'platform' | 'upstream';
+
+export type NetworkAvailability = {
+  name: string;
+  health: ProviderHealth;
+  healthLabel: string;
+  availabilityPercentage: number | null;
+  successPercentage: number | null;
+  failurePercentage: number | null;
+  pendingPercentage: number;
+  windowMinutes: number;
+  windowStartedAt: string;
+  windowEndedAt: string;
+  sampleSize: number;
+  decided: number;
+  completed: number;
+  failed: number;
+  pending: number;
+  excluded: number;
+  lowVolume: boolean;
+  platformGate: {
+    ok: boolean;
+    database: boolean;
+    purchasesEnabled: boolean;
+    buyPowerReachable: boolean;
+  };
+  cause: NetworkAvailabilityCause;
+  causeLabel: string;
+  lastUpdated: string;
+  lastStableHealth: ProviderHealth;
+};
+
 export type ServiceReliabilityData = {
   providers: ReliabilityProvider[];
   summary: ReliabilitySummary;
   fetchedAt: string;
+  providersUnavailable?: boolean;
+  networkAvailability?: NetworkAvailability | null;
 };
 
 export type ReliabilityFilter =
