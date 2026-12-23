@@ -8,7 +8,7 @@ import '@/styles/adminServiceAvailability.css';
 import '@/styles/adminShared.css';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminServiceReliability } from '@/hooks/useAdminServiceReliability';
-import type { NetworkAvailability, ReliabilityFilter } from '@/types/adminServiceReliability';
+import type { ReliabilityFilter } from '@/types/adminServiceReliability';
 import {
   RELIABILITY_FILTERS,
   filterReliabilityProviders,
@@ -28,11 +28,21 @@ function formatPercent(value: number | null | undefined) {
   return value == null ? '—' : `${value}%`;
 }
 
-function networkBorder(health: NetworkAvailability['health']) {
-  if (health === 'offline') return 'border-red-200';
-  if (health === 'degraded') return 'border-orange-200';
-  if (health === 'watch') return 'border-amber-200';
-  return 'border-green-200';
+function networkBarWidths(network: {
+  successPercentage: number | null;
+  failurePercentage: number | null;
+  pendingPercentage: number;
+}) {
+  const success = network.successPercentage ?? 0;
+  const failure = network.failurePercentage ?? 0;
+  const pending = network.pendingPercentage ?? 0;
+  const total = success + failure + pending;
+  if (total <= 0) return { success: 0, failure: 0, pending: 0 };
+  return {
+    success: (success / total) * 100,
+    failure: (failure / total) * 100,
+    pending: (pending / total) * 100,
+  };
 }
 
 export default function ServiceAvailabilityPage() {
@@ -52,6 +62,7 @@ export default function ServiceAvailabilityPage() {
 
   const network = data?.networkAvailability ?? null;
   const NetworkHealthIcon = network ? HEALTH_ICONS[network.health] : FaCircle;
+  const networkBars = network ? networkBarWidths(network) : null;
 
   const summary = data?.summary ?? {
     healthy: 0,
@@ -135,22 +146,56 @@ export default function ServiceAvailabilityPage() {
       {network ? (
         <button
           type="button"
-          className={`network_card ${networkBorder(network.health)}`}
+          className={`network_card health_${network.health}`}
           onClick={() => setNetworkOpen(true)}
         >
-          <div className="network_card_top">
-            <div>
+          <div className="network_card_main">
+            <div className="network_card_score">
               <p className="network_card_kicker">BelPower network</p>
-              <h2>{formatPercent(network.availabilityPercentage)}</h2>
-              <p className="network_card_hint">Last {network.windowMinutes} minutes · tap for details</p>
+              <div className="network_card_headline">
+                <h2>{formatPercent(network.availabilityPercentage)}</h2>
+                <span className="network_health_pill">
+                  <NetworkHealthIcon aria-hidden />
+                  {network.healthLabel}
+                </span>
+              </div>
+              <p className="network_card_hint">
+                Last {network.windowMinutes} minutes · View details
+              </p>
             </div>
-            <div className={`service_health_status ${getReliabilityHealthConfig(network.health).statusClass}`}>
-              <NetworkHealthIcon className="service_health_icon" aria-hidden />
-              <span>{network.healthLabel}</span>
+            <div className="network_mini_stats">
+              <div>
+                <span>Success</span>
+                <strong>{formatPercent(network.successPercentage)}</strong>
+              </div>
+              <div>
+                <span>Failure</span>
+                <strong>{formatPercent(network.failurePercentage)}</strong>
+              </div>
+              <div>
+                <span>Pending</span>
+                <strong>{formatPercent(network.pendingPercentage)}</strong>
+              </div>
             </div>
           </div>
+          <div className="reliability_bar" aria-hidden>
+            <span
+              className="reliability_bar_success"
+              style={{ width: `${networkBars?.success ?? 0}%` }}
+            />
+            <span
+              className="reliability_bar_pending"
+              style={{ width: `${networkBars?.pending ?? 0}%` }}
+            />
+            <span
+              className="reliability_bar_failure"
+              style={{ width: `${networkBars?.failure ?? 0}%` }}
+            />
+          </div>
           {network.lowVolume ? (
-            <p className="network_card_note">Low purchase volume in this window. Health is using the last stable reading.</p>
+            <p className="network_card_note">
+              Low purchase volume. Health is using the last stable reading.
+            </p>
           ) : null}
         </button>
       ) : isLoading && !data ? (
@@ -305,7 +350,10 @@ export default function ServiceAvailabilityPage() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="admin_modal_header">
-              <h2 id="network-availability-title">BelPower network availability</h2>
+              <div>
+                <h2 id="network-availability-title">BelPower network</h2>
+                <p className="network_modal_copy">Live bill purchases from the last hour.</p>
+              </div>
               <button
                 type="button"
                 className="admin_modal_close"
@@ -316,61 +364,77 @@ export default function ServiceAvailabilityPage() {
               </button>
             </div>
             <div className="admin_modal_body">
-              <p className="network_modal_copy">Rolling purchase success for live bill payments.</p>
-              <dl className="network_detail_list">
-                <div>
-                  <dt>Availability</dt>
-                  <dd>{formatPercent(network.availabilityPercentage)}</dd>
-                </div>
-                <div>
-                  <dt>Health</dt>
-                  <dd>{network.healthLabel}</dd>
-                </div>
-                <div>
-                  <dt>Success</dt>
-                  <dd>{formatPercent(network.successPercentage)}</dd>
-                </div>
-                <div>
-                  <dt>Failure</dt>
-                  <dd>{formatPercent(network.failurePercentage)}</dd>
-                </div>
-                <div>
-                  <dt>Pending</dt>
-                  <dd>{formatPercent(network.pendingPercentage)}</dd>
-                </div>
-                <div>
-                  <dt>Window</dt>
-                  <dd>Last {network.windowMinutes} minutes</dd>
-                </div>
-                <div>
-                  <dt>Sample size</dt>
-                  <dd>
-                    {network.sampleSize} purchases ({network.completed} completed, {network.failed} failed, {network.pending} pending)
-                  </dd>
-                </div>
-                <div>
-                  <dt>Cause</dt>
-                  <dd>{network.causeLabel}</dd>
-                </div>
-                <div>
-                  <dt>Last updated</dt>
-                  <dd>{network.lastUpdated ? new Date(network.lastUpdated).toLocaleString() : '—'}</dd>
-                </div>
-                {network.lowVolume ? (
+              <div className="network_modal">
+                <div className={`network_modal_hero health_${network.health}`}>
                   <div>
-                    <dt>Volume</dt>
-                    <dd>Low volume. Fewer than 10 decided purchases, so health stays on the last stable reading.</dd>
+                    <p>Availability</p>
+                    <h3>{formatPercent(network.availabilityPercentage)}</h3>
                   </div>
-                ) : null}
-                <div>
-                  <dt>Platform checks</dt>
-                  <dd>
-                    Database {network.platformGate.database ? 'up' : 'down'} · Purchases{' '}
-                    {network.platformGate.purchasesEnabled ? 'enabled' : 'paused'} · Upstream{' '}
-                    {network.platformGate.buyPowerReachable ? 'reachable' : 'unreachable'}
-                  </dd>
+                  <span className="network_health_pill">
+                    <NetworkHealthIcon aria-hidden />
+                    {network.healthLabel}
+                  </span>
                 </div>
-              </dl>
+                <div className="network_metric_row">
+                  <div>
+                    <span>Success</span>
+                    <strong>{formatPercent(network.successPercentage)}</strong>
+                  </div>
+                  <div>
+                    <span>Failure</span>
+                    <strong>{formatPercent(network.failurePercentage)}</strong>
+                  </div>
+                  <div>
+                    <span>Pending</span>
+                    <strong>{formatPercent(network.pendingPercentage)}</strong>
+                  </div>
+                </div>
+                <dl className="network_facts">
+                  <div>
+                    <dt>Window</dt>
+                    <dd>Last {network.windowMinutes} minutes</dd>
+                  </div>
+                  <div>
+                    <dt>Cause</dt>
+                    <dd>{network.causeLabel}</dd>
+                  </div>
+                  <div className="network_fact_wide">
+                    <dt>Sample</dt>
+                    <dd>
+                      {network.sampleSize} purchases · {network.completed} completed · {network.failed} failed · {network.pending} pending
+                    </dd>
+                  </div>
+                  <div className="network_fact_wide">
+                    <dt>Updated</dt>
+                    <dd>{network.lastUpdated ? new Date(network.lastUpdated).toLocaleString() : '—'}</dd>
+                  </div>
+                </dl>
+                {network.lowVolume ? (
+                  <p className="network_card_note">
+                    Fewer than 10 finished purchases, so health stays on the last stable reading.
+                  </p>
+                ) : null}
+                <div className="network_checks">
+                  <span className={network.platformGate.database ? 'check_ok' : 'check_bad'}>
+                    Database {network.platformGate.database ? 'up' : 'down'}
+                  </span>
+                  <span className={network.platformGate.purchasesEnabled ? 'check_ok' : 'check_bad'}>
+                    Purchases {network.platformGate.purchasesEnabled ? 'on' : 'paused'}
+                  </span>
+                  <span className={network.platformGate.buyPowerReachable ? 'check_ok' : 'check_bad'}>
+                    Upstream {network.platformGate.buyPowerReachable ? 'reachable' : 'unreachable'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="admin_modal_footer">
+              <button
+                type="button"
+                className="service_refresh_btn"
+                onClick={() => setNetworkOpen(false)}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
