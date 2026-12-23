@@ -393,10 +393,25 @@ export default function ServiceAvailabilityPage() {
                     <dt>Cause</dt>
                     <dd>{network.causeLabel}</dd>
                   </div>
-                  <div className="network_fact_wide">
+                  <div className="network_fact_wide network_sample">
                     <dt>Sample</dt>
-                    <dd>
-                      {network.sampleSize} purchases · {network.completed} completed · {network.failed} failed · {network.pending} pending
+                    <dd className="network_sample_grid">
+                      <div>
+                        <span>Purchases</span>
+                        <strong>{network.sampleSize}</strong>
+                      </div>
+                      <div>
+                        <span>Completed</span>
+                        <strong>{network.completed}</strong>
+                      </div>
+                      <div>
+                        <span>Failed</span>
+                        <strong>{network.failed}</strong>
+                      </div>
+                      <div>
+                        <span>Pending</span>
+                        <strong>{network.pending}</strong>
+                      </div>
                     </dd>
                   </div>
                   <div className="network_fact_wide">

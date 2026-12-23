@@ -298,6 +298,37 @@
   font-size: 0.95rem;
 }
 
+.network_sample_grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.network_facts .network_sample_grid div {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.55rem;
+  padding: 0.6rem 0.65rem;
+}
+
+.network_sample_grid span {
+  display: block;
+  color: #6b7280;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.network_sample_grid strong {
+  display: block;
+  margin-top: 0.2rem;
+  color: #111827;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
 .network_checks {
   display: flex;
   flex-wrap: wrap;
@@ -323,6 +354,10 @@
   .network_facts,
   .network_metric_row {
     grid-template-columns: 1fr;
+  }
+
+  .network_sample_grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
