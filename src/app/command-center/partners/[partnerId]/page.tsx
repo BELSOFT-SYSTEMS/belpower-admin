@@ -57,6 +57,10 @@ import {
   partnerStatusClass,
   formatPartnerStatusLabel,
 } from '@/utils/partnerQuickActionAvailability';
+import {
+  getPartnerLowBalanceIndicators,
+  partnerLowBalanceClass,
+} from '@/utils/partnerLowBalance';
 
 type PartnerTab = 'overview' | 'transactions' | 'api' | 'wallet-credit';
 
@@ -245,6 +249,9 @@ function PartnerDetailContent({
   const canCreditWallet =
     canAccess('partners.wallet_credit_manual') || quickActions.walletCreditManual;
   const canManage = canAccess('partners.approve') || quickActions.approve;
+  const lowBalanceIndicators = getPartnerLowBalanceIndicators(partner);
+  const utilityLowLevel = lowBalanceIndicators.find((item) => item.key === 'utility')?.level;
+  const bettingLowLevel = lowBalanceIndicators.find((item) => item.key === 'betting')?.level;
 
   const transactionsTabReturn = useMemo(
     () => buildPartnerDetailReturn(partner.id, displayName, { tab: 'transactions' }),
@@ -256,13 +263,23 @@ function PartnerDetailContent({
       icon: <FaWallet className="text-blue-500 text-2xl" />,
       label: 'Utility wallet',
       value: formatPrice(partner.utilityWalletBalance ?? partner.walletBalance),
-      border: 'border-blue-200',
+      border:
+        utilityLowLevel === 'critical'
+          ? 'partner_wallet_critical'
+          : utilityLowLevel === 'warning'
+            ? 'partner_wallet_low'
+            : 'border-blue-200',
     },
     {
       icon: <FaWallet className="text-emerald-500 text-2xl" />,
       label: 'Betting wallet',
       value: formatPrice(partner.bettingWalletBalance ?? 0),
-      border: 'border-emerald-200',
+      border:
+        bettingLowLevel === 'critical'
+          ? 'partner_wallet_critical'
+          : bettingLowLevel === 'warning'
+            ? 'partner_wallet_low'
+            : 'border-emerald-200',
     },
     {
       icon: <FaExchangeAlt className="text-indigo-500 text-2xl" />,
@@ -450,9 +467,39 @@ function PartnerDetailContent({
                 Refunds blocked
               </span>
             ) : null}
+            {lowBalanceIndicators.map((indicator) => (
+              <span
+                key={indicator.key}
+                className={partnerLowBalanceClass(indicator.level)}
+                title={`${indicator.walletLabel} wallet is ${
+                  indicator.level === 'critical' ? '₦10,000 or less' : 'below ₦50,000'
+                }`}
+              >
+                {indicator.label}
+              </span>
+            ))}
           </div>
         </div>
       </header>
+
+      {lowBalanceIndicators.length > 0 ? (
+        <AdminCriticalAlert
+          severity={lowBalanceIndicators.some((item) => item.level === 'critical') ? 'danger' : 'warning'}
+          title={
+            lowBalanceIndicators.some((item) => item.level === 'critical')
+              ? 'Partner wallet is ₦10,000 or less'
+              : 'Partner wallet balance is low'
+          }
+          message={lowBalanceIndicators
+            .map((indicator) =>
+              indicator.level === 'critical'
+                ? `${indicator.walletLabel} wallet is ₦10,000 or less.`
+                : `${indicator.walletLabel} wallet is below ₦50,000.`
+            )
+            .join(' ')}
+          className="partner_low_balance_alert"
+        />
+      ) : null}
 
       {partner.refundsBlocked ? (
         <AdminCriticalAlert
@@ -546,12 +593,22 @@ function PartnerDetailContent({
                   <span className="overview_label">Utility wallet</span>
                   <span className="overview_value overview_value_emphasis">
                     {formatPrice(partner.utilityWalletBalance ?? partner.walletBalance)}
+                    {utilityLowLevel ? (
+                      <span className={partnerLowBalanceClass(utilityLowLevel)}>
+                        {utilityLowLevel === 'critical' ? '₦10,000 or less' : 'Low'}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 <div className="overview_field">
                   <span className="overview_label">Betting wallet</span>
                   <span className="overview_value overview_value_emphasis">
                     {formatPrice(partner.bettingWalletBalance ?? 0)}
+                    {bettingLowLevel ? (
+                      <span className={partnerLowBalanceClass(bettingLowLevel)}>
+                        {bettingLowLevel === 'critical' ? '₦10,000 or less' : 'Low'}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 <div className="overview_field">

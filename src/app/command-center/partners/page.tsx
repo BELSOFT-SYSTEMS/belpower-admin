@@ -42,6 +42,11 @@ import { formatPrice } from '@/utils/FormatPrice';
 import { getPartnerAvatarBackground, getPartnerInitials } from '@/utils/partnerAvatar';
 import { buildPartnersStatusFilterOptions } from '@/utils/partnerListFilters';
 import {
+  getPartnerLowBalanceIndicators,
+  partnerLowBalanceClass,
+  partnerWalletAmountClass,
+} from '@/utils/partnerLowBalance';
+import {
   getPartnerDisplayName,
   getPartnerQuickActionAvailability,
   getPartnerQuickActionDisabledTitle,
@@ -58,7 +63,7 @@ type PendingAction = {
 export default function PartnersPage() {
   const { canAccess } = useAdminAuth();
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('pending_review');
+  const [statusFilter, setStatusFilter] = useState('active');
   const [page, setPage] = useState(1);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -277,6 +282,7 @@ export default function PartnersPage() {
                   const actions = getPartnerQuickActionAvailability(partner);
                   const rowBusy = isRowBusy(partner.id);
                   const displayName = getPartnerDisplayName(partner);
+                  const lowBalanceIndicators = getPartnerLowBalanceIndicators(partner);
 
                   return (
                     <div key={partner.id} className="admin_user_row">
@@ -303,6 +309,17 @@ export default function PartnersPage() {
                                 Refunds blocked
                               </span>
                             ) : null}
+                            {lowBalanceIndicators.map((indicator) => (
+                              <span
+                                key={indicator.key}
+                                className={partnerLowBalanceClass(indicator.level)}
+                                title={`${indicator.walletLabel} wallet is ${
+                                  indicator.level === 'critical' ? '₦10,000 or less' : 'below ₦50,000'
+                                }`}
+                              >
+                                {indicator.label}
+                              </span>
+                            ))}
                           </div>
                           <div className="admin_user_email">
                             {partner.agentFullName} · {partner.email}
@@ -313,9 +330,21 @@ export default function PartnersPage() {
                       <div className="admin_user_meta">
                         <div className="partner_list_meta_values">
                           <span title="Utility / Betting">
-                            U {formatPrice(partner.utilityWalletBalance ?? partner.walletBalance)}
+                            <span
+                              className={partnerWalletAmountClass(
+                                lowBalanceIndicators.find((item) => item.key === 'utility')?.level
+                              )}
+                            >
+                              U {formatPrice(partner.utilityWalletBalance ?? partner.walletBalance)}
+                            </span>
                             {' · '}
-                            B {formatPrice(partner.bettingWalletBalance ?? 0)}
+                            <span
+                              className={partnerWalletAmountClass(
+                                lowBalanceIndicators.find((item) => item.key === 'betting')?.level
+                              )}
+                            >
+                              B {formatPrice(partner.bettingWalletBalance ?? 0)}
+                            </span>
                           </span>
                           <span>{formatAdminDateTime(partner.createdAt)}</span>
                         </div>

@@ -5,6 +5,8 @@ export type PartnerStatus =
   | 'blocked'
   | 'deactivated';
 
+export type PartnerLowBalanceLevel = 'warning' | 'critical';
+
 export type PartnersQuickActions = {
   approve: boolean;
   reject: boolean;
@@ -45,6 +47,11 @@ export type PartnerListItem = {
   walletBalance: number;
   utilityWalletBalance?: number;
   bettingWalletBalance?: number;
+  bettingWalletInUse?: boolean;
+  utilityLowBalanceLevel?: PartnerLowBalanceLevel | null;
+  bettingLowBalanceLevel?: PartnerLowBalanceLevel | null;
+  hasLowBalance?: boolean;
+  hasCriticalLowBalance?: boolean;
   canAccessDashboard: boolean;
   refundsBlocked?: boolean;
   refundsBlockedAt?: string | null;

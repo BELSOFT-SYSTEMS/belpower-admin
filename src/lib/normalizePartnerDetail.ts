@@ -47,6 +47,18 @@ export function normalizePartnerDetail(raw: RawRecord): PartnerDetail {
     walletBalance: pickNumber(raw, 'walletBalance', 'wallet_balance'),
     utilityWalletBalance: pickNumber(raw, 'utilityWalletBalance', 'utility_wallet_balance'),
     bettingWalletBalance: pickNumber(raw, 'bettingWalletBalance', 'betting_wallet_balance'),
+    bettingWalletInUse:
+      typeof pick(raw, 'bettingWalletInUse', 'betting_wallet_in_use') === 'boolean'
+        ? Boolean(pick(raw, 'bettingWalletInUse', 'betting_wallet_in_use'))
+        : undefined,
+    utilityLowBalanceLevel:
+      (pick(raw, 'utilityLowBalanceLevel', 'utility_low_balance_level') as PartnerDetail['utilityLowBalanceLevel']) ??
+      undefined,
+    bettingLowBalanceLevel:
+      (pick(raw, 'bettingLowBalanceLevel', 'betting_low_balance_level') as PartnerDetail['bettingLowBalanceLevel']) ??
+      undefined,
+    hasLowBalance: pickBool(raw, 'hasLowBalance', 'has_low_balance'),
+    hasCriticalLowBalance: pickBool(raw, 'hasCriticalLowBalance', 'has_critical_low_balance'),
     canAccessDashboard: pickBool(raw, 'canAccessDashboard', 'can_access_dashboard'),
     refundsBlocked: pickBool(raw, 'refundsBlocked', 'refunds_blocked'),
     refundsBlockedAt: pickString(raw, 'refundsBlockedAt', 'refunds_blocked_at'),

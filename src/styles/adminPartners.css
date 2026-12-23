@@ -22,6 +22,33 @@
   font-size: 0.8125rem;
 }
 
+.partners_page .admin_user_name .pill,
+.partner_details_page .profile_main .pill {
+  margin-left: 0.35rem;
+}
+
+.partner_wallet_amount_low {
+  color: #c2410c;
+}
+
+.partner_wallet_amount_critical {
+  color: #dc2626;
+}
+
+.partner_details_page .stats_card.partner_wallet_low {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.partner_details_page .stats_card.partner_wallet_critical {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.partner_details_page .partner_low_balance_alert {
+  margin-bottom: 1rem;
+}
+
 /* Detail page — partner-specific overrides on top of adminUserDetails.css */
 .partner_details_page .security_action_btn.action_refunds_unblock {
   color: #ea580c;
