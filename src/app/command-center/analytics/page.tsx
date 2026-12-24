@@ -13,6 +13,8 @@ import {
   FaSync,
   FaFilePdf,
   FaFileCsv,
+  FaHandshake,
+  FaBuilding,
 } from 'react-icons/fa';
 import { Loader2 } from 'lucide-react';
 import {
@@ -70,6 +72,24 @@ function audienceLabel(audience: AnalyticsAudience) {
   if (audience === 'partners') return 'Partners';
   if (audience === 'business') return 'Business';
   return 'Users';
+}
+
+function audienceMetricKey(audience: AnalyticsAudience): AnalyticsMetricKey {
+  if (audience === 'partners') return 'includePartners';
+  if (audience === 'business') return 'includeBusinesses';
+  return 'includeUsers';
+}
+
+function audienceCardBorder(audience: AnalyticsAudience) {
+  if (audience === 'partners') return 'border-amber-200';
+  if (audience === 'business') return 'border-indigo-200';
+  return 'border-blue-200';
+}
+
+function audienceCardIcon(audience: AnalyticsAudience) {
+  if (audience === 'partners') return <FaHandshake className="text-amber-500 text-xl" />;
+  if (audience === 'business') return <FaBuilding className="text-indigo-500 text-xl" />;
+  return <FaUsers className="text-blue-500 text-xl" />;
 }
 
 const PRIMARY = '#0064FF';
@@ -832,16 +852,29 @@ function AnalyticsReportsPageInner() {
       </section>
 
       {splitCharts && data?.kpis.audienceBreakdown?.length ? (
-        <div className="analytics_audience_breakdown">
+        <section className="stats_section">
           {data.kpis.audienceBreakdown.map((row) => (
-            <div key={row.audience} className="analytics_audience_chip">
-              <strong>{audienceLabel(row.audience)}</strong>
-              <span>{row.completedPurchases.toLocaleString()} purchases</span>
-              <span>{formatPrice(row.feeBearingGmv)} fee GMV</span>
-              <span>{row.activeAccounts.toLocaleString()} active</span>
+            <div
+              key={row.audience}
+              className={`stats_card ${audienceCardBorder(row.audience)}`}
+            >
+              <div className="stats_header">
+                <LabelWithHelp
+                  label={audienceLabel(row.audience)}
+                  metricKey={audienceMetricKey(row.audience)}
+                />
+                {audienceCardIcon(row.audience)}
+              </div>
+              <div className="stats_bottom">
+                <h2>{row.completedPurchases.toLocaleString()}</h2>
+                <p>
+                  {formatPrice(row.feeBearingGmv)} fee GMV ·{' '}
+                  {row.activeAccounts.toLocaleString()} active
+                </p>
+              </div>
             </div>
           ))}
-        </div>
+        </section>
       ) : null}
 
       <div className="analytics_section_header">
