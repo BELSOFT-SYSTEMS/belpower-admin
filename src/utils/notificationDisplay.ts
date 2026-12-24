@@ -41,5 +41,7 @@ export function formatNotificationHistoryChannels(
 }
 
 export function formatNotificationRecipientType(type: NotificationRecipientType | undefined): string {
-  return type === 'partners' ? 'Partners' : 'Users';
+  if (type === 'partners') return 'Partners';
+  if (type === 'businesses') return 'Businesses';
+  return 'Users';
 }

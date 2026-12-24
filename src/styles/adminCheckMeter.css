@@ -19,6 +19,14 @@
   margin: 0 0 1.5rem;
 }
 
+.check_meter_tabs_wrap {
+  margin-bottom: 0.25rem;
+}
+
+.check_meter_page .admin_tabs {
+  margin-bottom: 1.25rem;
+}
+
 .check_meter_form_card {
   background: #fff;
   border: 1px solid #e5e7eb;

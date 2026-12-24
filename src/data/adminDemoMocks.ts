@@ -166,6 +166,30 @@ export function getMockNotificationStats(scope: 'mine' | 'all' = 'all') {
   };
 }
 
+export function getMockNotificationBusinesses(search: string) {
+  const query = search.trim().toLowerCase();
+  return [
+    {
+      id: 'demo-business-1',
+      business_id: 'BIZ-1001',
+      business_name: 'Northwind Utilities',
+      email: 'finance@northwind.example',
+      display_name: 'Northwind Utilities',
+    },
+    {
+      id: 'demo-business-2',
+      business_id: 'BIZ-1002',
+      business_name: 'Cedar Estate Managers',
+      email: 'ops@cedarestate.example',
+      display_name: 'Cedar Estate Managers',
+    },
+  ].filter((business) => {
+    const haystack =
+      `${business.display_name} ${business.business_name} ${business.business_id} ${business.email}`.toLowerCase();
+    return !query || haystack.includes(query);
+  });
+}
+
 export function getMockNotificationPartners(search: string) {
   const query = search.trim().toLowerCase();
   return [

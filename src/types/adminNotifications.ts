@@ -19,7 +19,12 @@ export type PartnerNotificationAudience =
   | 'selected_partners'
   | 'single_partner';
 
-export type NotificationRecipientType = 'users' | 'partners';
+export type BusinessNotificationAudience =
+  | 'all_businesses'
+  | 'selected_businesses'
+  | 'single_business';
+
+export type NotificationRecipientType = 'users' | 'partners' | 'businesses';
 
 export type NotificationChannel = 'push' | 'email';
 
@@ -78,6 +83,17 @@ export type SendPartnerNotificationPayload = {
   partner_ids?: string[];
   send_in_app: boolean;
   send_push: boolean;
+  send_email: boolean;
+  action_url?: string;
+};
+
+export type SendBusinessNotificationPayload = {
+  audience: BusinessNotificationAudience;
+  title: string;
+  message: string;
+  business_id?: string;
+  business_ids?: string[];
+  send_in_app: boolean;
   send_email: boolean;
   action_url?: string;
 };

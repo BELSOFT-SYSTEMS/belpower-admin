@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   FaUsers,
@@ -10,6 +11,7 @@ import {
   FaBan,
   FaUserCheck,
   FaUserSlash,
+  FaBell,
 } from 'react-icons/fa';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -66,6 +68,7 @@ export default function BusinessDetailPage() {
   const canManage = canManageBusinesses(admin);
   const canView = canAccess('businesses.detail') || canAccess('businesses.list');
   const canViewTransactions = canAccess('transactions.list') || canAccess('transactions.detail');
+  const canNotifyBusiness = canAccess('notifications.manage');
 
   const [tab, setTab] = useState<TabId>('overview');
   const [business, setBusiness] = useState<BusinessDetail | null>(null);
@@ -152,7 +155,7 @@ export default function BusinessDetailPage() {
 
   if (!canView) {
     return (
-      <div className="user_details_page partner_details_page">
+      <div className="user_details_page partner_details_page business_details_page">
         <AdminCriticalAlert
           title="Access denied"
           message="You do not have permission to view this business."
@@ -164,7 +167,7 @@ export default function BusinessDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="user_details_page partner_details_page">
+      <div className="user_details_page partner_details_page business_details_page">
         <AdminBackButton
           defaultHref="/command-center/businesses"
           defaultLabel="Back to businesses"
@@ -179,7 +182,7 @@ export default function BusinessDetailPage() {
 
   if (error || !business) {
     return (
-      <div className="user_details_page partner_details_page">
+      <div className="user_details_page partner_details_page business_details_page">
         <AdminBackButton
           defaultHref="/command-center/businesses"
           defaultLabel="Back to businesses"
@@ -221,7 +224,7 @@ export default function BusinessDetailPage() {
   ];
 
   return (
-    <div className="user_details_page partner_details_page">
+    <div className="user_details_page partner_details_page business_details_page">
       <AdminBackButton
         defaultHref="/command-center/businesses"
         defaultLabel="Back to businesses"
@@ -244,6 +247,14 @@ export default function BusinessDetailPage() {
             <span className={businessStatusPill(business.status)}>{business.status}</span>
           </div>
         </div>
+        {canNotifyBusiness && business.status === 'active' ? (
+          <Link
+            href={`/command-center/notifications?recipient=businesses&businessId=${encodeURIComponent(business.id)}`}
+            className="security_action_btn action_message"
+          >
+            <FaBell /> Notify business
+          </Link>
+        ) : null}
       </header>
 
       <section className="user_detail_stats_section stats_section">
@@ -284,7 +295,7 @@ export default function BusinessDetailPage() {
                   <span className="overview_label">Phone</span>
                   <span className="overview_value">{business.phone || '—'}</span>
                 </div>
-                <div className="overview_field">
+                <div className="overview_field overview_field_full">
                   <span className="overview_label">Address</span>
                   <span className="overview_value">{business.address || '—'}</span>
                 </div>
@@ -321,42 +332,92 @@ export default function BusinessDetailPage() {
               </div>
             </section>
 
-            <section className="detail_panel overview_account_panel">
-              <h2 className="overview_section_title">Team ({business.users.length})</h2>
+            <section className="detail_panel overview_account_panel business_team_panel">
+              <div className="business_section_heading">
+                <h2 className="overview_section_title">Team</h2>
+                <span>{business.users.length}</span>
+              </div>
               {business.users.length === 0 ? (
                 <p className="empty_fallback">No team members.</p>
               ) : (
-                <div className="overview_fields_grid">
-                  {business.users.map((user) => (
-                    <div key={user.id} className="overview_field">
-                      <span className="overview_label">{user.role}</span>
-                      <span className="overview_value">
-                        {user.firstName} {user.lastName} · {user.email}
-                      </span>
-                    </div>
-                  ))}
+                <div className="business_team_list">
+                  {business.users.map((user) => {
+                    const displayName = `${user.firstName} ${user.lastName}`.trim() || user.email;
+                    return (
+                      <article key={user.id} className="business_team_card">
+                        <span
+                          className="business_team_avatar"
+                          style={{ background: getAvatarBackground(user.id) }}
+                        >
+                          {getInitialsFromDisplayName(displayName)}
+                        </span>
+                        <div className="business_team_copy">
+                          <strong>{displayName}</strong>
+                          <span>{user.email}</span>
+                          {user.phone ? <span>{user.phone}</span> : null}
+                        </div>
+                        <div className="business_team_meta">
+                          <span className="pill pill_pending">{user.role}</span>
+                          <span
+                            className={
+                              user.status === 'active' ? 'pill pill_active' : 'pill pill_inactive'
+                            }
+                          >
+                            {user.status}
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
 
-            <section className="detail_panel overview_account_panel">
-              <h2 className="overview_section_title">Branches ({business.branches.length})</h2>
+            <section className="detail_panel overview_account_panel business_branches_panel">
+              <div className="business_section_heading">
+                <h2 className="overview_section_title">Branches</h2>
+                <span>{business.branches.length}</span>
+              </div>
               {business.branches.length === 0 ? (
                 <p className="empty_fallback">No branches.</p>
               ) : (
-                <div className="overview_fields_grid">
+                <div className="business_branch_grid">
                   {business.branches.map((branch) => (
-                    <div key={branch.id} className="overview_field">
-                      <span className="overview_label">
-                        {branch.name}
-                        {branch.isHeadOffice ? ' (Head Office)' : ''}
-                      </span>
-                      <span className="overview_value">
-                        {[branch.city, branch.meterNumber ? `Meter ${branch.meterNumber}` : null]
-                          .filter(Boolean)
-                          .join(' · ') || '—'}
-                      </span>
-                    </div>
+                    <article key={branch.id} className="business_branch_card">
+                      <div className="business_branch_card_top">
+                        <div>
+                          <p className="business_wallet_kicker">
+                            {branch.isHeadOffice ? 'Head office' : 'Branch'}
+                          </p>
+                          <h3>{branch.name}</h3>
+                        </div>
+                        <span
+                          className={
+                            branch.status === 'active' ? 'pill pill_active' : 'pill pill_inactive'
+                          }
+                        >
+                          {branch.status}
+                        </span>
+                      </div>
+                      <dl className="business_branch_meta">
+                        <div>
+                          <dt>City</dt>
+                          <dd>{branch.city || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Code</dt>
+                          <dd>{branch.code || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Meter</dt>
+                          <dd>{branch.meterNumber || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Disco</dt>
+                          <dd>{branch.disco || '—'}</dd>
+                        </div>
+                      </dl>
+                    </article>
                   ))}
                 </div>
               )}

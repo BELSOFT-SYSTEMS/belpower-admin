@@ -60,6 +60,21 @@
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
+  min-width: 0;
+}
+
+.business_wallet_card_top > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.business_wallet_card h3,
+.business_wallet_meta dd,
+.business_branch_wallet_meta,
+.business_team_copy span,
+.business_branch_meta dd {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .business_wallet_icon {
@@ -132,6 +147,7 @@
   font-weight: 600;
   color: #111827;
   text-align: right;
+  min-width: 0;
 }
 
 .business_wallets_branch_block {
@@ -139,7 +155,207 @@
 }
 
 .business_wallets_branch_block h3 {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: 0.95rem;
   color: #000041;
+}
+
+.business_details_page .overview_field,
+.business_details_page .stats_card,
+.business_details_page .profile_main,
+.business_details_page .profile_main > div {
+  min-width: 0;
+}
+
+.business_details_page .overview_value,
+.business_details_page .overview_value_copyable,
+.business_details_page .stats_bottom h2,
+.business_details_page .profile_main p,
+.business_details_page .profile_main h1 {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.business_details_page .overview_field_full {
+  grid-column: 1 / -1;
+}
+
+.business_details_page .overview_value_copyable {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.business_details_page .user_detail_stats_section .stats_bottom h2 {
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
+.business_section_heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.business_section_heading .overview_section_title,
+.business_section_heading h3 {
+  margin: 0;
+}
+
+.business_section_heading span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.business_branch_wallet_list,
+.business_team_list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.business_branch_wallet_row,
+.business_team_card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.business_branch_wallet_main,
+.business_team_card {
+  min-width: 0;
+}
+
+.business_branch_wallet_main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.business_branch_wallet_main h4,
+.business_team_copy strong,
+.business_branch_card h3 {
+  margin: 0.1rem 0 0;
+  font-size: 0.95rem;
+  color: #000041;
+}
+
+.business_branch_wallet_meta,
+.business_team_copy span {
+  margin: 0.15rem 0 0;
+  display: block;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.business_branch_wallet_side,
+.business_team_meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.business_branch_wallet_side strong {
+  font-size: 1rem;
+  color: #000041;
+}
+
+.business_team_avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 9999px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.business_team_copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.business_branch_grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.85rem;
+}
+
+.business_branch_card {
+  padding: 1rem 1.05rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.85rem;
+  background: #fff;
+  min-width: 0;
+}
+
+.business_branch_card_top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.business_branch_meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.business_branch_meta div {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.5rem;
+  background: #f8fafc;
+}
+
+.business_branch_meta dt {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.business_branch_meta dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+@media (max-width: 720px) {
+  .business_branch_wallet_row,
+  .business_team_card,
+  .business_branch_card_top {
+    flex-direction: column;
+  }
+
+  .business_branch_wallet_side,
+  .business_team_meta {
+    align-items: flex-start;
+  }
 }

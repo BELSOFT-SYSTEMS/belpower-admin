@@ -6,6 +6,7 @@ const ADMIN_PAGE_TITLES: Record<string, string> = {
   '/command-center/users': 'Users',
   '/command-center/transactions': 'Transactions',
   '/command-center/check-meter': 'Check Meter',
+  '/command-center/meter-requests': 'Meter Requests',
   '/command-center/wallet': 'Wallet',
   '/command-center/analytics': 'Analytics & Reports',
   '/command-center/service-availability': 'Service Availability',

@@ -57,6 +57,13 @@ function actionLabel(action: FraudEvent['actionTaken']): string {
   return 'Blocked';
 }
 
+function formatEventType(value: string): string {
+  return value
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boolean }) {
   const searchParams = useSearchParams();
   const { canAccess, admin } = useAdminAuth();
@@ -468,13 +475,17 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
               {events.map((event) => {
                 const isActive = !selectionMode && selectedEventId === event.id;
                 const canSelectRow = selectionMode && event.reviewStatus === 'open';
+                const userLabel =
+                  event.userName || event.userEmail || event.userId || 'Unknown user';
 
                 return (
                   <div
                     key={event.id}
-                    className={`fraud_event_row${isActive ? ' fraud_event_row_active' : ''}${
-                      canSelectRow ? ' fraud_event_row_with_checkbox' : ''
-                    }${selectionMode && isSelected(event.id) ? ' fraud_event_row_selected' : ''}`}
+                    className={`fraud_event_row fraud_event_row_${event.severity}${
+                      isActive ? ' fraud_event_row_active' : ''
+                    }${canSelectRow ? ' fraud_event_row_with_checkbox' : ''}${
+                      selectionMode && isSelected(event.id) ? ' fraud_event_row_selected' : ''
+                    }`}
                   >
                     {canSelectRow && (
                       <AdminRowCheckbox
@@ -491,17 +502,19 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
                       <div className="fraud_event_row_main">
                         <div className="fraud_event_row_title">
                           <span className={severityPillClass(event.severity)}>{event.severity}</span>
-                          <strong>{event.eventType}</strong>
+                          <strong>{formatEventType(event.eventType)}</strong>
                           {event.isInternalTestAccount && (
                             <span className="pill pill_internal_test">Internal test</span>
                           )}
                         </div>
                         <p className="fraud_event_row_message">{event.message}</p>
-                        <p className="fraud_event_row_meta">
-                          {event.userName || event.userEmail || event.userId || 'Unknown user'}
-                          {event.serviceLabel ? ` · ${event.serviceLabel}` : ''}
-                          {event.amount != null ? ` · ${formatPrice(event.amount)}` : ''}
-                        </p>
+                        <div className="fraud_event_row_chips">
+                          <span>{userLabel}</span>
+                          {event.serviceLabel ? <span>{event.serviceLabel}</span> : null}
+                          {event.amount != null ? (
+                            <span className="fraud_event_amount">{formatPrice(event.amount)}</span>
+                          ) : null}
+                        </div>
                       </div>
                       <div className="fraud_event_row_side">
                         <span className={`pill pill_review_${event.reviewStatus}`}>
@@ -557,110 +570,134 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
             <p className="empty_fallback">Select an event to view details.</p>
           ) : (
             <>
-              <div className="fraud_event_detail_header">
-                <h2>Investigation</h2>
-                <span className={severityPillClass(selectedEvent.severity)}>
-                  {selectedEvent.severity}
-                </span>
-              </div>
-              <p className="fraud_investigation_kicker">{selectedEvent.eventType}</p>
-              <p className="fraud_event_detail_message">{selectedEvent.message}</p>
-
-              <div className="fraud_event_detail_grid">
+              <div className={`fraud_investigation_banner fraud_investigation_banner_${selectedEvent.severity}`}>
                 <div>
-                  <span className="fraud_detail_label">Action taken</span>
-                  <span>{actionLabel(selectedEvent.actionTaken)}</span>
+                  <p className="fraud_investigation_kicker">Investigation</p>
+                  <h2>{formatEventType(selectedEvent.eventType)}</h2>
                 </div>
-                <div>
-                  <span className="fraud_detail_label">Code</span>
-                  <span>{selectedEvent.code}</span>
-                </div>
-                <div>
-                  <span className="fraud_detail_label">Review status</span>
+                <div className="fraud_investigation_banner_pills">
+                  <span className={severityPillClass(selectedEvent.severity)}>
+                    {selectedEvent.severity}
+                  </span>
                   <span className={`pill pill_review_${selectedEvent.reviewStatus}`}>
                     {selectedEvent.reviewStatus}
                   </span>
                 </div>
+              </div>
+              <p className="fraud_event_detail_message">{selectedEvent.message}</p>
+
+              <div className="fraud_investigation_hero">
                 <div>
                   <span className="fraud_detail_label">Amount</span>
-                  <span>
+                  <strong>
                     {investigationAmount != null ? formatPrice(investigationAmount) : '—'}
-                  </span>
+                  </strong>
                 </div>
                 <div>
-                  <span className="fraud_detail_label">Service</span>
-                  <span>{investigationService || '—'}</span>
-                </div>
-                <div>
-                  <span className="fraud_detail_label">Meter or phone</span>
-                  <span>{investigationMeterOrPhone || '—'}</span>
-                </div>
-                <div>
-                  <span className="fraud_detail_label">Payment method</span>
-                  <span>{investigationPaymentMethod || '—'}</span>
-                </div>
-                <div>
-                  <span className="fraud_detail_label">IP</span>
-                  <span>{selectedEvent.ipAddress || '—'}</span>
-                </div>
-                <div className="fraud_detail_full">
-                  <span className="fraud_detail_label">Device</span>
-                  <span>{selectedEvent.userAgent || '—'}</span>
-                </div>
-                <div>
-                  <span className="fraud_detail_label">Transaction</span>
-                  {selectedEvent.transactionId ? (
-                    <Link
-                      href={withAdminReturn(
-                        `/command-center/transactions/${selectedEvent.transactionId}`,
-                        fraudEventsReturn
-                      )}
-                    >
-                      {selectedEvent.transactionReference || selectedEvent.transactionId}
-                    </Link>
-                  ) : (
-                    <span>—</span>
-                  )}
-                </div>
-                {selectedEvent.transactionCreatedAt && (
-                  <div>
-                    <span className="fraud_detail_label">Transaction date</span>
-                    <span>{formatAdminDateTime(selectedEvent.transactionCreatedAt)}</span>
-                  </div>
-                )}
-                {selectedEvent.userId && (
-                  <div>
-                    <span className="fraud_detail_label">User</span>
-                    <Link
-                      href={withAdminReturn(
-                        `/command-center/users/${selectedEvent.userId}`,
-                        fraudEventsReturn
-                      )}
-                    >
-                      {selectedEvent.userName || selectedEvent.userEmail || selectedEvent.userId}
-                    </Link>
-                  </div>
-                )}
-                {selectedEvent.requestPath && (
-                  <div>
-                    <span className="fraud_detail_label">Request path</span>
-                    <span>{selectedEvent.requestPath}</span>
-                  </div>
-                )}
-                <div>
-                  <span className="fraud_detail_label">Detected</span>
-                  <span>{formatAdminDateTime(selectedEvent.createdAt)}</span>
+                  <span className="fraud_detail_label">Action taken</span>
+                  <strong>{actionLabel(selectedEvent.actionTaken)}</strong>
                 </div>
               </div>
 
-              <div className="fraud_raw_details">
-                <span className="fraud_detail_label">Raw extra details</span>
+              <section className="fraud_investigation_section">
+                <h3>Payment</h3>
+                <div className="fraud_event_detail_grid">
+                  <div>
+                    <span className="fraud_detail_label">Service</span>
+                    <span>{investigationService || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="fraud_detail_label">Meter or phone</span>
+                    <span>{investigationMeterOrPhone || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="fraud_detail_label">Payment method</span>
+                    <span>{investigationPaymentMethod || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="fraud_detail_label">Transaction</span>
+                    {selectedEvent.transactionId ? (
+                      <Link
+                        href={withAdminReturn(
+                          `/command-center/transactions/${selectedEvent.transactionId}`,
+                          fraudEventsReturn
+                        )}
+                      >
+                        {selectedEvent.transactionReference || selectedEvent.transactionId}
+                      </Link>
+                    ) : (
+                      <span>—</span>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              <section className="fraud_investigation_section">
+                <h3>Account and device</h3>
+                <div className="fraud_event_detail_grid">
+                  {selectedEvent.userId ? (
+                    <div>
+                      <span className="fraud_detail_label">User</span>
+                      <Link
+                        href={withAdminReturn(
+                          `/command-center/users/${selectedEvent.userId}`,
+                          fraudEventsReturn
+                        )}
+                      >
+                        {selectedEvent.userName || selectedEvent.userEmail || selectedEvent.userId}
+                      </Link>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="fraud_detail_label">User</span>
+                      <span>Unknown user</span>
+                    </div>
+                  )}
+                  <div>
+                    <span className="fraud_detail_label">Code</span>
+                    <span>{selectedEvent.code}</span>
+                  </div>
+                  <div>
+                    <span className="fraud_detail_label">IP</span>
+                    <span>{selectedEvent.ipAddress || '—'}</span>
+                  </div>
+                  {selectedEvent.requestPath ? (
+                    <div>
+                      <span className="fraud_detail_label">Request path</span>
+                      <span>{selectedEvent.requestPath}</span>
+                    </div>
+                  ) : null}
+                  <div className="fraud_detail_full">
+                    <span className="fraud_detail_label">Device</span>
+                    <span>{selectedEvent.userAgent || '—'}</span>
+                  </div>
+                </div>
+              </section>
+
+              <section className="fraud_investigation_section">
+                <h3>Timeline</h3>
+                <div className="fraud_event_detail_grid">
+                  {selectedEvent.transactionCreatedAt ? (
+                    <div>
+                      <span className="fraud_detail_label">Transaction date</span>
+                      <span>{formatAdminDateTime(selectedEvent.transactionCreatedAt)}</span>
+                    </div>
+                  ) : null}
+                  <div>
+                    <span className="fraud_detail_label">Detected</span>
+                    <span>{formatAdminDateTime(selectedEvent.createdAt)}</span>
+                  </div>
+                </div>
+              </section>
+
+              <details className="fraud_raw_details">
+                <summary>Raw extra details</summary>
                 <pre>
                   {selectedEvent.payload
                     ? JSON.stringify(selectedEvent.payload, null, 2)
                     : 'No extra details recorded.'}
                 </pre>
-              </div>
+              </details>
 
               {selectedEvent.isInternalTestAccount && (
                 <div className="admin_alert admin_alert_warning">

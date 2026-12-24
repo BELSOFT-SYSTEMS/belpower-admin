@@ -171,6 +171,17 @@ let sentHistory: SentNotification[] = [
     sent_at: 'May 28, 2026 — 9:00 AM',
     sent_by: 'James Okafor',
   },
+  {
+    id: 'sn-5',
+    template_title: 'Business wallet funding window',
+    kind: 'service_update',
+    audience_label: 'All active businesses',
+    recipient_count: 18,
+    recipient_type: 'businesses',
+    channels: ['in_app', 'email'],
+    sent_at: 'May 27, 2026 — 11:20 AM',
+    sent_by: 'Sarah Mendes',
+  },
 ];
 
 function getUserMeta(userId: string) {

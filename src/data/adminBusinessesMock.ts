@@ -134,6 +134,27 @@ function buildBusinessDetail(item: BusinessListItem): BusinessDetail {
           accountNumber: '0123456789',
         },
       },
+      ...(item.branchCount > 1
+        ? [
+            {
+              id: `${item.id}-wallet-branch-1`,
+              scope: 'branch',
+              branchId: `${item.id}-branch-2`,
+              branchName: 'Ikeja branch',
+              availableBalance: Math.round(item.totalBranchBalance * 0.6),
+              balance: Math.round(item.totalBranchBalance * 0.6),
+              currency: 'NGN',
+              status: item.walletStatus ?? 'active',
+              isFrozen: item.status === 'suspended',
+              dailyLimit: 750000,
+              virtualAccount: {
+                bankName: 'Wema Bank',
+                accountName: `${item.businessName} Ikeja`,
+                accountNumber: '0987654321',
+              },
+            },
+          ]
+        : []),
     ],
     users: [
       {
@@ -143,6 +164,17 @@ function buildBusinessDetail(item: BusinessListItem): BusinessDetail {
         email: item.email,
         phone: item.phone,
         role: 'owner',
+        status: item.status === 'inactive' ? 'inactive' : 'active',
+        branchId: null,
+        createdAt: item.createdAt,
+      },
+      {
+        id: `${item.id}-user-2`,
+        firstName: 'Ngozi',
+        lastName: 'Okeke',
+        email: `finance.${item.id}@example.com`,
+        phone: '08035550002',
+        role: 'finance',
         status: item.status === 'inactive' ? 'inactive' : 'active',
         branchId: null,
         createdAt: item.createdAt,
@@ -159,6 +191,20 @@ function buildBusinessDetail(item: BusinessListItem): BusinessDetail {
         meterNumber: '45001234567',
         disco: 'IKEDC',
       },
+      ...(item.branchCount > 1
+        ? [
+            {
+              id: `${item.id}-branch-2`,
+              name: 'Ikeja branch',
+              code: 'IKJ',
+              city: 'Lagos',
+              status: item.status === 'inactive' ? 'inactive' : 'active',
+              isHeadOffice: false,
+              meterNumber: '45007654321',
+              disco: 'IKEDC',
+            },
+          ]
+        : []),
     ],
     stats: {
       transactionCount: item.status === 'inactive' ? 0 : 42,

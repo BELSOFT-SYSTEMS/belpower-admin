@@ -1,24 +1,31 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FaSearch } from 'react-icons/fa';
 import '@/styles/adminCheckMeter.css';
 import '@/styles/adminShared.css';
 import { AdminDropdown } from '@/components/admin/ui/AdminDropdown';
+import { AdminTabs } from '@/components/admin/ui/AdminTabs';
 import { useElectricityDiscos } from '@/hooks/useElectricityDiscos';
 import { getMockMeterVerification } from '@/data/adminDemoMocks';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
 import { verifyMeter } from '@/lib/meterVerification';
 import type { MeterVerifyResult } from '@/types/meterVerification';
 import { MeterVerificationResultView } from '@/components/admin/meter/MeterVerificationResult';
+import { MeterRequestsPanel } from '@/components/admin/meter/MeterRequestsPanel';
 import { AdminBackButton } from '@/components/admin/ui/AdminBackButton';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { buildCheckMeterReturn } from '@/utils/adminReturnNavigation';
 
+type CheckMeterTab = 'verify' | 'requests';
+
 function CheckMeterPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const { canAccess } = useAdminAuth();
+  const activeTab: CheckMeterTab =
+    searchParams.get('tab') === 'requests' ? 'requests' : 'verify';
   const { discos, dropdownOptions, isLoading: discosLoading, error: discosError } =
     useElectricityDiscos();
   const initialMeter = searchParams.get('meter') ?? '';
@@ -96,6 +103,18 @@ function CheckMeterPageContent() {
     setResult(null);
   };
 
+  const handleTabChange = (tabId: string) => {
+    const nextTab = tabId === 'requests' ? 'requests' : 'verify';
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextTab === 'requests') {
+      params.set('tab', 'requests');
+    } else {
+      params.delete('tab');
+    }
+    const query = params.toString();
+    router.replace(query ? `/command-center/check-meter?${query}` : '/command-center/check-meter');
+  };
+
   if (!canVerify) {
     return (
       <div className="check_meter_page">
@@ -113,9 +132,24 @@ function CheckMeterPageContent() {
       />
       <h1>Check Meter</h1>
       <p className="check_meter_subtitle">
-        Verify a customer meter before support or admin actions.
+        Verify a customer meter, or review meter change and ownership requests.
       </p>
 
+      <div className="check_meter_tabs_wrap">
+        <AdminTabs
+          tabs={[
+            { id: 'verify', label: 'Verify meter' },
+            { id: 'requests', label: 'Meter requests' },
+          ]}
+          activeTab={activeTab}
+          onChange={handleTabChange}
+        />
+      </div>
+
+      {activeTab === 'requests' ? (
+        <MeterRequestsPanel />
+      ) : (
+      <>
       <form className="check_meter_form_card" onSubmit={handleSubmit}>
         <div className="check_meter_form_grid">
           <div className="check_meter_field_meter">
@@ -182,6 +216,8 @@ function CheckMeterPageContent() {
 
       {result && (
         <MeterVerificationResultView result={result} detailReturnContext={checkMeterReturn} />
+      )}
+      </>
       )}
     </div>
   );

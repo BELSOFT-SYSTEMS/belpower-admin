@@ -4,12 +4,14 @@ type NotificationSendingOverlayProps = {
   open: boolean;
   isEmail?: boolean;
   isPartner?: boolean;
+  isBusiness?: boolean;
 };
 
 export function NotificationSendingOverlay({
   open,
   isEmail = false,
   isPartner = false,
+  isBusiness = false,
 }: NotificationSendingOverlayProps) {
   if (!open) return null;
 
@@ -29,9 +31,11 @@ export function NotificationSendingOverlay({
         <p>
           {isPartner
             ? 'Delivering your partner notification across the selected channels. Please wait.'
-            : isEmail
-              ? 'Delivering your email campaign to recipients. Please wait.'
-              : 'Delivering your notification to recipients. Please wait.'}
+            : isBusiness
+              ? 'Delivering your business notification across the selected channels. Please wait.'
+              : isEmail
+                ? 'Delivering your email campaign to recipients. Please wait.'
+                : 'Delivering your notification to recipients. Please wait.'}
         </p>
       </div>
     </div>

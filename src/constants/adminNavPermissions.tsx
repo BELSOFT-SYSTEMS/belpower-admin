@@ -13,7 +13,6 @@ import {
   FaHandshake,
   FaCalendarAlt,
   FaBuilding,
-  FaBolt,
   FaChartPie,
 } from 'react-icons/fa';
 
@@ -71,12 +70,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     href: '/command-center/businesses',
     icon: <FaBuilding className="w-5 h-5" />,
     permission: 'businesses.list',
-  },
-  {
-    name: 'Meter Requests',
-    href: '/command-center/meter-requests',
-    icon: <FaBolt className="w-5 h-5" />,
-    permission: 'meters.verify',
   },
   {
     name: 'Check Meter',

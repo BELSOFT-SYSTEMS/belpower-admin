@@ -10,16 +10,19 @@ import { AdminDropdown } from '@/components/admin/ui/AdminDropdown';
 import { AdminMultiSelect } from '@/components/admin/ui/AdminMultiSelect';
 import { NotificationUserSearch } from '@/components/admin/notifications/NotificationUserSearch';
 import { NotificationPartnerSearch } from '@/components/admin/notifications/NotificationPartnerSearch';
+import { NotificationBusinessSearch } from '@/components/admin/notifications/NotificationBusinessSearch';
 import { NotificationSendingOverlay } from '@/components/admin/notifications/NotificationSendingOverlay';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminAnalytics } from '@/context/AdminAnalyticsContext';
 import { useAdminNotifications } from '@/hooks/useAdminNotifications';
 import {
   buildProviderDropdownOptions,
+  type NotificationBusinessOption,
   type NotificationPartnerOption,
   type NotificationUserOption,
 } from '@/lib/adminNotifications';
 import type {
+  BusinessNotificationAudience,
   NotificationAudience,
   NotificationRecipientType,
   PartnerNotificationAudience,
@@ -33,8 +36,9 @@ import {
   NOTIFICATION_KIND_LABELS,
 } from '@/utils/notificationDisplay';
 import { getPartnerDetail } from '@/lib/adminPartners';
+import { getBusinessDetail } from '@/lib/adminBusinesses';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
-import { getMockNotificationPartners } from '@/data/adminDemoMocks';
+import { getMockNotificationBusinesses, getMockNotificationPartners } from '@/data/adminDemoMocks';
 import {
   canSendNotifications,
   canViewNotificationHistory,
@@ -53,6 +57,12 @@ const PARTNER_AUDIENCE_HINTS: Record<PartnerNotificationAudience, string> = {
   all_partners: 'Send to every active partner',
   selected_partners: 'Choose one or more active partners',
   single_partner: 'Send to one specific partner',
+};
+
+const BUSINESS_AUDIENCE_HINTS: Record<BusinessNotificationAudience, string> = {
+  all_businesses: 'Send to every active business',
+  selected_businesses: 'Choose one or more active businesses',
+  single_business: 'Send to one specific business',
 };
 
 export default function NotificationsPage() {
@@ -76,10 +86,13 @@ export default function NotificationsPage() {
     error,
     estimateAudience,
     estimatePartnerAudience,
+    estimateBusinessAudience,
     sendCampaign,
     sendPartnerCampaign,
+    sendBusinessCampaign,
     searchUsers,
     searchPartners,
+    searchBusinesses,
   } = useAdminNotifications({ canViewHistory, historyScope, historyPage });
 
   const [activeTab, setActiveTab] = useState('send');
@@ -101,10 +114,19 @@ export default function NotificationsPage() {
   const [sendInApp, setSendInApp] = useState(true);
   const [sendPush, setSendPush] = useState(true);
   const [sendEmail, setSendEmail] = useState(true);
+  const [businessAudience, setBusinessAudience] =
+    useState<BusinessNotificationAudience>('all_businesses');
+  const [selectedBusinesses, setSelectedBusinesses] = useState<NotificationBusinessOption[]>([]);
+  const [businessOptions, setBusinessOptions] = useState<NotificationBusinessOption[]>([]);
+  const [isSearchingBusinesses, setIsSearchingBusinesses] = useState(false);
+  const [businessTitle, setBusinessTitle] = useState('');
+  const [businessMessage, setBusinessMessage] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
   const [recipientPreview, setRecipientPreview] = useState({ count: 0, label: 'No audience selected' });
 
   const isPartnerSend = recipientType === 'partners';
+  const isBusinessSend = recipientType === 'businesses';
+  const isCustomSend = isPartnerSend || isBusinessSend;
 
   const tabs = useMemo(() => {
     const items: { id: string; label: string; badge?: number }[] = [
@@ -170,6 +192,20 @@ export default function NotificationsPage() {
     []
   );
 
+  const businessAudienceOptions = useMemo(
+    () =>
+      (Object.keys(BUSINESS_AUDIENCE_HINTS) as BusinessNotificationAudience[]).map((id) => ({
+        value: id,
+        label:
+          id === 'all_businesses'
+            ? 'All active businesses'
+            : id === 'selected_businesses'
+              ? 'Selected businesses'
+              : 'Single business',
+      })),
+    []
+  );
+
   const stateOptions = useMemo(
     () => states.map((state) => ({ value: state, label: state })),
     [states]
@@ -204,13 +240,26 @@ export default function NotificationsPage() {
     [partnerAudience, selectedPartners]
   );
 
+  const businessEstimatePayload = useMemo(
+    () => ({
+      audience: businessAudience,
+      business_id:
+        businessAudience === 'single_business' ? selectedBusinesses[0]?.id : undefined,
+      business_ids:
+        businessAudience === 'selected_businesses'
+          ? selectedBusinesses.map((business) => business.id)
+          : undefined,
+    }),
+    [businessAudience, selectedBusinesses]
+  );
+
   useEffect(() => {
     if (!canSend) {
       setRecipientPreview({ count: 0, label: 'No audience selected' });
       return;
     }
 
-    if (!isPartnerSend && !templateId) {
+    if (!isCustomSend && !templateId) {
       setRecipientPreview({ count: 0, label: 'No audience selected' });
       return;
     }
@@ -218,9 +267,11 @@ export default function NotificationsPage() {
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        const preview = isPartnerSend
-          ? await estimatePartnerAudience(partnerEstimatePayload)
-          : await estimateAudience(estimatePayload);
+        const preview = isBusinessSend
+          ? await estimateBusinessAudience(businessEstimatePayload)
+          : isPartnerSend
+            ? await estimatePartnerAudience(partnerEstimatePayload)
+            : await estimateAudience(estimatePayload);
         if (!cancelled) setRecipientPreview(preview);
       } catch {
         if (!cancelled) {
@@ -238,10 +289,14 @@ export default function NotificationsPage() {
     estimatePayload,
     estimateAudience,
     estimatePartnerAudience,
+    estimateBusinessAudience,
     partnerEstimatePayload,
+    businessEstimatePayload,
     canSend,
     refreshKey,
     isPartnerSend,
+    isBusinessSend,
+    isCustomSend,
   ]);
 
   const handleUserSearch = useCallback(
@@ -268,6 +323,19 @@ export default function NotificationsPage() {
       }
     },
     [searchPartners]
+  );
+
+  const handleBusinessSearch = useCallback(
+    async (query: string) => {
+      setIsSearchingBusinesses(true);
+      try {
+        const businesses = await searchBusinesses(query);
+        setBusinessOptions(businesses);
+      } finally {
+        setIsSearchingBusinesses(false);
+      }
+    },
+    [searchBusinesses]
   );
 
   useEffect(() => {
@@ -327,6 +395,62 @@ export default function NotificationsPage() {
     };
   }, [canAccess, canSend, searchParams, searchPartners]);
 
+  useEffect(() => {
+    const recipient = searchParams.get('recipient');
+    const businessId = searchParams.get('businessId')?.trim();
+    if (recipient !== 'businesses' || !businessId || !canSend) return;
+
+    let cancelled = false;
+    (async () => {
+      setRecipientType('businesses');
+      setBusinessAudience('single_business');
+      setActiveTab('send');
+      try {
+        if (getAdminDemoMode()) {
+          const match =
+            getMockNotificationBusinesses('').find(
+              (business) => business.id === businessId || business.business_id === businessId
+            ) ?? null;
+          if (!cancelled && match) {
+            setSelectedBusinesses([match]);
+            setBusinessOptions([match]);
+          }
+          return;
+        }
+
+        const detail = canAccess('businesses.detail')
+          ? await getBusinessDetail(businessId)
+          : null;
+        if (detail && detail.status !== 'active') {
+          if (!cancelled) setSelectedBusinesses([]);
+          return;
+        }
+        const fromSearch = (await searchBusinesses(businessId))[0] ?? null;
+        const option: NotificationBusinessOption | null = detail
+          ? {
+              id: detail.id,
+              business_id: detail.businessId,
+              business_name: detail.businessName,
+              email: detail.email,
+              display_name: detail.businessName || detail.email,
+            }
+          : fromSearch;
+        if (!cancelled && option) {
+          setSelectedBusinesses([option]);
+          setBusinessOptions([option]);
+        }
+      } catch {
+        if (!cancelled) {
+          setSelectedBusinesses([]);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canAccess, canSend, searchBusinesses, searchParams]);
+
   const canSubmitUsers =
     canSend &&
     !!templateId &&
@@ -344,7 +468,20 @@ export default function NotificationsPage() {
     (partnerAudience !== 'single_partner' || selectedPartners.length === 1) &&
     (partnerAudience !== 'selected_partners' || selectedPartners.length > 0);
 
-  const canSubmit = isPartnerSend ? canSubmitPartners : canSubmitUsers;
+  const canSubmitBusinesses =
+    canSend &&
+    businessTitle.trim().length > 0 &&
+    businessMessage.trim().length > 0 &&
+    (sendInApp || sendEmail) &&
+    recipientPreview.count > 0 &&
+    (businessAudience !== 'single_business' || selectedBusinesses.length === 1) &&
+    (businessAudience !== 'selected_businesses' || selectedBusinesses.length > 0);
+
+  const canSubmit = isBusinessSend
+    ? canSubmitBusinesses
+    : isPartnerSend
+      ? canSubmitPartners
+      : canSubmitUsers;
 
   const handleSend = async () => {
     if (!canSubmit) return;
@@ -394,6 +531,34 @@ export default function NotificationsPage() {
         setBanner(
           `${result.message || `"${result.broadcast.template_title}" sent successfully.`}${inAppNote}${pushNote}${emailNote}${skippedEmailNote}${failedEmailNote}`
         );
+      } else if (isBusinessSend) {
+        const result = await sendBusinessCampaign({
+          audience: businessAudience,
+          title: businessTitle.trim(),
+          message: businessMessage.trim(),
+          business_id:
+            businessAudience === 'single_business' ? selectedBusinesses[0]?.id : undefined,
+          business_ids:
+            businessAudience === 'selected_businesses'
+              ? selectedBusinesses.map((business) => business.id)
+              : undefined,
+          send_in_app: sendInApp,
+          send_email: sendEmail,
+          action_url: '/business',
+        });
+        const inAppNote =
+          result.in_app && result.in_app.delivered > 0
+            ? ` In-app delivered to ${result.in_app.delivered.toLocaleString()} business(es).`
+            : '';
+        const emailNote =
+          result.email && result.email.delivered > 0
+            ? ` Email delivered to ${result.email.delivered.toLocaleString()} business(es).`
+            : result.email && result.email.failed > 0
+              ? ` Email failed for ${result.email.failed.toLocaleString()} business(es).`
+              : '';
+        setBanner(
+          `${result.message || `"${result.broadcast.template_title}" sent successfully.`}${inAppNote}${emailNote}`
+        );
       } else {
         const result = await sendCampaign(estimatePayload);
         const pushNote =
@@ -433,13 +598,14 @@ export default function NotificationsPage() {
     <div className="notifications_page">
       <NotificationSendingOverlay
         open={isSending}
-        isEmail={!isPartnerSend && selectedTemplate?.channel === 'email'}
+        isEmail={!isCustomSend && selectedTemplate?.channel === 'email'}
         isPartner={isPartnerSend}
+        isBusiness={isBusinessSend}
       />
       <h1>Notifications</h1>
       <p className="page_subtitle">
-        Send in-app, push, or email notifications to users and partners. Choose an audience and
-        deliver in one step.
+        Send in-app, push, or email notifications to users, partners, and businesses. Choose an
+        audience and deliver in one step.
       </p>
 
       {banner && (
@@ -478,7 +644,8 @@ export default function NotificationsPage() {
         {activeTab === 'send' && (
           <div className="tab_panel">
             <p className="tab_hint">
-              Choose whether this send goes to users or partners, then define the audience.
+              Choose whether this send goes to users, partners, or businesses, then define the
+              audience.
             </p>
 
             <div className="notif_form">
@@ -497,10 +664,129 @@ export default function NotificationsPage() {
                 >
                   Partners
                 </button>
+                <button
+                  type="button"
+                  className={recipientType === 'businesses' ? 'is_active' : ''}
+                  onClick={() => setRecipientType('businesses')}
+                >
+                  Businesses
+                </button>
               </div>
 
-              {isLoading && !isPartnerSend ? (
+              {isLoading && !isCustomSend ? (
                 <p className="tab_hint">Loading templates and audience options…</p>
+              ) : isBusinessSend ? (
+                <>
+                  <div className="notif_form_primary">
+                    <div className="notif_field">
+                      <label htmlFor="notif-business-title">Title</label>
+                      <input
+                        id="notif-business-title"
+                        type="text"
+                        value={businessTitle}
+                        maxLength={200}
+                        onChange={(event) => setBusinessTitle(event.target.value)}
+                        placeholder="Business announcement title"
+                      />
+                    </div>
+                    <div className="notif_field">
+                      <label htmlFor="notif-business-audience">Audience</label>
+                      <AdminDropdown
+                        id="notif-business-audience"
+                        value={businessAudience}
+                        onChange={(value) => {
+                          setBusinessAudience(value as BusinessNotificationAudience);
+                          setSelectedBusinesses([]);
+                        }}
+                        options={businessAudienceOptions}
+                        placeholder="Choose audience…"
+                      />
+                      <p className="notif_field_hint">{BUSINESS_AUDIENCE_HINTS[businessAudience]}</p>
+                    </div>
+                  </div>
+
+                  <div className="notif_field">
+                    <label htmlFor="notif-business-message">Message</label>
+                    <textarea
+                      id="notif-business-message"
+                      value={businessMessage}
+                      maxLength={2000}
+                      onChange={(event) => setBusinessMessage(event.target.value)}
+                      placeholder="Write the message businesses will see in-app and in email."
+                    />
+                  </div>
+
+                  <div className="notif_field">
+                    <label>Channels</label>
+                    <div className="notif_channel_row">
+                      <label className="notif_channel_option">
+                        <input
+                          type="checkbox"
+                          checked={sendInApp}
+                          onChange={(event) => setSendInApp(event.target.checked)}
+                        />
+                        In-app
+                      </label>
+                      <label className="notif_channel_option">
+                        <input
+                          type="checkbox"
+                          checked={sendEmail}
+                          onChange={(event) => setSendEmail(event.target.checked)}
+                        />
+                        Email
+                      </label>
+                    </div>
+                    <p className="notif_field_hint">
+                      Businesses receive in-app notices in the business portal and email at the
+                      company address.
+                    </p>
+                  </div>
+
+                  {(businessTitle.trim() || businessMessage.trim()) && (
+                    <div className="notif_preview">
+                      <div className="notif_preview_badge">
+                        {sendInApp && <span className="pill pill_notif_push">In-app</span>}
+                        {sendEmail && <span className="pill pill_notif_email">Email</span>}
+                        <span className={`pill ${getNotificationKindPillClass('service_update')}`}>
+                          {NOTIFICATION_KIND_LABELS.service_update}
+                        </span>
+                      </div>
+                      <h3>{businessTitle.trim() || 'Untitled business notification'}</h3>
+                      <p>{businessMessage.trim() || 'Write a message to preview it here.'}</p>
+                    </div>
+                  )}
+
+                  {(businessAudience === 'single_business' ||
+                    businessAudience === 'selected_businesses') && (
+                    <div className="notif_target_section">
+                      <h3 className="notif_target_title">Targeting</h3>
+                      <div className="notif_field">
+                        <label htmlFor="notif-business-search">
+                          {businessAudience === 'single_business' ? 'Business' : 'Businesses'}
+                        </label>
+                        <NotificationBusinessSearch
+                          businesses={businessOptions}
+                          selectedBusinesses={selectedBusinesses}
+                          multiple={businessAudience === 'selected_businesses'}
+                          onSelect={(business) => {
+                            setSelectedBusinesses((current) => {
+                              if (businessAudience === 'single_business') return [business];
+                              if (current.some((item) => item.id === business.id)) return current;
+                              return [...current, business];
+                            });
+                          }}
+                          onRemove={(businessId) =>
+                            setSelectedBusinesses((current) =>
+                              current.filter((business) => business.id !== businessId)
+                            )
+                          }
+                          onSearch={handleBusinessSearch}
+                          isSearching={isSearchingBusinesses}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : isPartnerSend ? (
                 <>
                   <div className="notif_form_primary">
@@ -758,11 +1044,13 @@ export default function NotificationsPage() {
                   ) : (
                     <>
                       <FaPaperPlane />{' '}
-                      {isPartnerSend
-                        ? 'Send to partners'
-                        : selectedTemplate?.channel === 'email'
-                          ? 'Send email'
-                          : 'Send notification'}
+                      {isBusinessSend
+                        ? 'Send to businesses'
+                        : isPartnerSend
+                          ? 'Send to partners'
+                          : selectedTemplate?.channel === 'email'
+                            ? 'Send email'
+                            : 'Send notification'}
                     </>
                   )}
                 </button>
@@ -824,7 +1112,9 @@ export default function NotificationsPage() {
                             className={`pill ${
                               row.recipient_type === 'partners'
                                 ? 'pill_notif_partners'
-                                : 'pill_notif_users'
+                                : row.recipient_type === 'businesses'
+                                  ? 'pill_notif_businesses'
+                                  : 'pill_notif_users'
                             }`}
                           >
                             {formatNotificationRecipientType(row.recipient_type)}

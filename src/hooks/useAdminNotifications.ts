@@ -6,22 +6,27 @@ import {
   getMockNotificationHistory,
   getMockNotificationStats,
   getMockNotificationTemplates,
+  getMockNotificationBusinesses,
   getMockNotificationPartners,
   getMockNotificationUsers,
 } from '@/data/adminDemoMocks';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
 import { useAdminAnalytics } from '@/context/AdminAnalyticsContext';
 import {
+  estimateBusinessNotificationAudience,
   estimateNotificationAudience,
   estimatePartnerNotificationAudience,
   getAudienceOptions,
   getNotificationHistory,
   getNotificationStats,
   getNotificationTemplates,
+  searchNotificationBusinesses,
   searchNotificationPartners,
   searchNotificationUsers,
+  sendBusinessNotificationCampaign,
   sendNotificationCampaign,
   sendPartnerNotificationCampaign,
+  type NotificationBusinessOption,
   type NotificationPartnerOption,
   type NotificationUserOption,
 } from '@/lib/adminNotifications';
@@ -29,6 +34,7 @@ import type {
   NotificationAudience,
   NotificationStats,
   NotificationTemplate,
+  SendBusinessNotificationPayload,
   SendNotificationPayload,
   SendPartnerNotificationPayload,
   SentNotification,
@@ -185,6 +191,37 @@ export function useAdminNotifications({
     []
   );
 
+  const estimateBusinessAudience = useCallback(
+    async (
+      payload: Pick<SendBusinessNotificationPayload, 'audience' | 'business_id' | 'business_ids'>
+    ) => {
+      setIsEstimating(true);
+      try {
+        if (getAdminDemoMode()) {
+          const businesses = getMockNotificationBusinesses('');
+          if (payload.audience === 'single_business') {
+            return {
+              count: payload.business_id ? 1 : 0,
+              label: payload.business_id ? 'Selected business' : 'No business audience selected',
+            };
+          }
+          if (payload.audience === 'selected_businesses') {
+            const count = payload.business_ids?.length ?? 0;
+            return {
+              count,
+              label: count ? `${count} businesses selected` : 'No business audience selected',
+            };
+          }
+          return { count: businesses.length, label: 'All active businesses' };
+        }
+        return await estimateBusinessNotificationAudience(payload);
+      } finally {
+        setIsEstimating(false);
+      }
+    },
+    []
+  );
+
   const sendCampaign = useCallback(
     async (payload: SendNotificationPayload) => {
       setIsSending(true);
@@ -286,6 +323,51 @@ export function useAdminNotifications({
     [canViewHistory, refreshHistory]
   );
 
+  const sendBusinessCampaign = useCallback(
+    async (payload: SendBusinessNotificationPayload) => {
+      setIsSending(true);
+      setError(null);
+      try {
+        if (getAdminDemoMode()) {
+          return {
+            broadcast: {
+              id: `demo-business-send-${Date.now()}`,
+              template_title: payload.title,
+              kind: 'service_update' as const,
+              audience_label: 'Demo businesses',
+              recipient_count: 2,
+              recipient_type: 'businesses' as const,
+              channels: [
+                payload.send_in_app ? 'in_app' : null,
+                payload.send_email ? 'email' : null,
+              ].filter((channel): channel is 'in_app' | 'email' => Boolean(channel)),
+              sent_at: new Date().toISOString(),
+              sent_by: 'Demo admin',
+            },
+            notifications_sent: 2,
+            in_app: payload.send_in_app ? { attempted: 2, delivered: 2, failed: 0 } : null,
+            push: null,
+            email: payload.send_email ? { attempted: 2, delivered: 2, failed: 0 } : null,
+            message: 'Demo business notification sent successfully.',
+          };
+        }
+
+        const result = await sendBusinessNotificationCampaign(payload);
+        if (canViewHistory) {
+          await refreshHistory();
+        }
+        return result;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to send business notification';
+        setError(message);
+        throw err;
+      } finally {
+        setIsSending(false);
+      }
+    },
+    [canViewHistory, refreshHistory]
+  );
+
   const searchUsers = useCallback(async (query: string): Promise<NotificationUserOption[]> => {
     if (getAdminDemoMode()) {
       return getMockNotificationUsers(query);
@@ -298,6 +380,13 @@ export function useAdminNotifications({
       return getMockNotificationPartners(query);
     }
     return searchNotificationPartners(query);
+  }, []);
+
+  const searchBusinesses = useCallback(async (query: string): Promise<NotificationBusinessOption[]> => {
+    if (getAdminDemoMode()) {
+      return getMockNotificationBusinesses(query);
+    }
+    return searchNotificationBusinesses(query);
   }, []);
 
   return {
@@ -313,13 +402,21 @@ export function useAdminNotifications({
     error,
     estimateAudience,
     estimatePartnerAudience,
+    estimateBusinessAudience,
     sendCampaign,
     sendPartnerCampaign,
+    sendBusinessCampaign,
     searchUsers,
     searchPartners,
+    searchBusinesses,
     refreshHistory,
     reload: loadBaseData,
   };
 }
 
-export type { NotificationUserOption, NotificationPartnerOption, NotificationAudience };
+export type {
+  NotificationUserOption,
+  NotificationPartnerOption,
+  NotificationBusinessOption,
+  NotificationAudience,
+};

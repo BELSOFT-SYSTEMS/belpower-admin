@@ -119,13 +119,44 @@ export function BusinessWalletsPanel({ business }: { business: BusinessDetail })
           ) : null}
 
           <div className="business_wallets_branch_block">
-            <h3>Branch wallets ({branchWallets.length})</h3>
+            <div className="business_section_heading">
+              <h3>Branch wallets</h3>
+              <span>{branchWallets.length}</span>
+            </div>
             {branchWallets.length === 0 ? (
               <p className="empty_fallback">No branch wallets yet.</p>
             ) : (
-              <div className="business_wallet_grid">
+              <div className="business_branch_wallet_list">
                 {branchWallets.map((wallet) => (
-                  <WalletCard key={wallet.id} wallet={wallet} />
+                  <article key={wallet.id} className="business_branch_wallet_row">
+                    <div className="business_branch_wallet_main">
+                      <span className="business_wallet_icon" aria-hidden>
+                        <FaWallet />
+                      </span>
+                      <div>
+                        <p className="business_wallet_kicker">Branch wallet</p>
+                        <h4>{wallet.branchName || 'Branch wallet'}</h4>
+                        <p className="business_branch_wallet_meta">
+                          Ledger {formatPrice(wallet.balance)}
+                          {wallet.dailyLimit != null
+                            ? ` · Daily limit ${formatPrice(wallet.dailyLimit)}`
+                            : ''}
+                        </p>
+                        {wallet.virtualAccount?.accountNumber ? (
+                          <p className="business_branch_wallet_meta">
+                            {wallet.virtualAccount.bankName || 'Bank'} ·{' '}
+                            {wallet.virtualAccount.accountNumber}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="business_branch_wallet_side">
+                      <strong>{formatPrice(wallet.availableBalance)}</strong>
+                      <span className={walletStatusClass(wallet.status, wallet.isFrozen)}>
+                        {wallet.isFrozen || wallet.status === 'frozen' ? 'Frozen' : wallet.status}
+                      </span>
+                    </div>
+                  </article>
                 ))}
               </div>
             )}

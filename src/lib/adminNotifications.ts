@@ -18,6 +18,7 @@ import type {
   NotificationStats,
   NotificationTemplate,
   SendNotificationPayload,
+  SendBusinessNotificationPayload,
   SendPartnerNotificationPayload,
   SentNotification,
 } from '@/types/adminNotifications';
@@ -75,6 +76,14 @@ export type NotificationPartnerOption = {
   email: string;
   display_name: string;
   notify_news_updates: boolean;
+};
+
+export type NotificationBusinessOption = {
+  id: string;
+  business_id: string;
+  business_name: string;
+  email: string;
+  display_name: string;
 };
 
 export type AudienceEstimate = {
@@ -261,6 +270,99 @@ export async function sendPartnerNotificationCampaign(
     email: body.data?.email ?? null,
     message: body.message ?? 'Partner notification sent',
   };
+}
+
+export async function estimateBusinessNotificationAudience(
+  payload: Pick<SendBusinessNotificationPayload, 'audience' | 'business_id' | 'business_ids'>
+): Promise<AudienceEstimate> {
+  const res = await fetch(`${ADMIN_API_BASE}/notifications/businesses/estimate`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({
+      audience: payload.audience,
+      business_id: payload.business_id,
+      business_ids: payload.business_ids,
+    }),
+  });
+  const body = await handleAdminResponse<AudienceEstimate>(
+    res,
+    'Failed to estimate business audience'
+  );
+  return {
+    count: Number(body.data?.count ?? 0),
+    label: String(body.data?.label ?? 'No business audience selected'),
+  };
+}
+
+export async function sendBusinessNotificationCampaign(
+  payload: SendBusinessNotificationPayload
+): Promise<{
+  broadcast: SentNotification;
+  notifications_sent: number;
+  in_app: CampaignInAppStats | null;
+  push: CampaignPushStats | null;
+  email: CampaignEmailStats | null;
+  message: string;
+}> {
+  const res = await fetch(`${ADMIN_API_BASE}/notifications/businesses/campaign`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify(payload),
+  });
+  const body = await handleAdminResponse<{
+    broadcast?: Record<string, unknown>;
+    notifications_sent?: number;
+    in_app?: CampaignInAppStats | null;
+    push?: CampaignPushStats | null;
+    email?: CampaignEmailStats | null;
+  }>(res, 'Failed to send business notification');
+
+  const broadcastRaw = body.data?.broadcast ?? {};
+  return {
+    broadcast: normalizeSentNotification({
+      ...broadcastRaw,
+      recipient_type: 'businesses',
+      sent_by: 'You',
+    }),
+    notifications_sent: Number(body.data?.notifications_sent ?? 0),
+    in_app: body.data?.in_app ?? null,
+    push: body.data?.push ?? null,
+    email: body.data?.email ?? null,
+    message: body.message ?? 'Business notification sent',
+  };
+}
+
+export async function searchNotificationBusinesses(
+  search: string,
+  limit = 20
+): Promise<NotificationBusinessOption[]> {
+  const query = new URLSearchParams({
+    limit: String(limit),
+  });
+  if (search.trim()) {
+    query.set('search', search.trim());
+  }
+
+  const res = await fetch(`${ADMIN_API_BASE}/notifications/businesses?${query}`, {
+    headers: adminHeaders(),
+    cache: 'no-store',
+  });
+  const body = await handleAdminResponse<{ businesses?: Record<string, unknown>[] }>(
+    res,
+    'Failed to search businesses'
+  );
+
+  return (body.data?.businesses ?? []).map((business) => {
+    const businessName = String(business.business_name ?? '');
+    const email = String(business.email ?? '');
+    return {
+      id: String(business.id ?? ''),
+      business_id: String(business.business_id ?? ''),
+      business_name: businessName,
+      email,
+      display_name: String(business.display_name ?? businessName ?? email),
+    };
+  });
 }
 
 export async function searchNotificationPartners(

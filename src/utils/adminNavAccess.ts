@@ -63,6 +63,10 @@ export function canAccessAdminPath(
     return canAccessPermission(admin, 'dashboard.view');
   }
 
+  if (matchesAdminPath(pathname, '/command-center/meter-requests')) {
+    return canAccessPermission(admin, 'meters.verify');
+  }
+
   const matched = [...ADMIN_NAV_ITEMS]
     .sort((a, b) => b.href.length - a.href.length)
     .find((item) => matchesAdminPath(pathname, item.href));

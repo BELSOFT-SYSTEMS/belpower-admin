@@ -328,11 +328,13 @@
   font-weight: 500;
   color: #000;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .admin_homePage .card_amount {
   font-size: 0.75rem;
   color: #6b7280;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Card meta — badge above time */

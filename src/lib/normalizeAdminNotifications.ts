@@ -61,7 +61,11 @@ export function normalizeSentNotification(raw: Record<string, unknown>): SentNot
   const sentAt = pick<string>(raw, 'sent_at', 'created_at');
   const recipientRaw = String(pick(raw, 'recipient_type', 'recipientType') ?? '').toLowerCase();
   const recipient_type: NotificationRecipientType =
-    recipientRaw === 'partners' ? 'partners' : 'users';
+    recipientRaw === 'partners'
+      ? 'partners'
+      : recipientRaw === 'businesses'
+        ? 'businesses'
+        : 'users';
   const channels = normalizeHistoryChannels(pick(raw, 'channels', 'channels'));
 
   return {
@@ -71,7 +75,12 @@ export function normalizeSentNotification(raw: Record<string, unknown>): SentNot
     audience_label: String(pick(raw, 'audience_label') ?? ''),
     recipient_count: Number(pick(raw, 'recipient_count') ?? 0),
     recipient_type,
-    channels: channels.length > 0 ? channels : recipient_type === 'partners' ? ['in_app'] : ['push'],
+    channels:
+      channels.length > 0
+        ? channels
+        : recipient_type === 'partners' || recipient_type === 'businesses'
+          ? ['in_app']
+          : ['push'],
     sent_at: sentAt ? formatAdminDateTime(sentAt) : '—',
     sent_by: String(pick(raw, 'sent_by') ?? 'Unknown admin'),
   };
