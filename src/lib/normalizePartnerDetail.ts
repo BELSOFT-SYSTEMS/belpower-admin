@@ -40,6 +40,7 @@ export function normalizePartnerDetail(raw: RawRecord): PartnerDetail {
     cacRegistrationNumber: String(
       pick(raw, 'cacRegistrationNumber', 'cac_registration_number') ?? ''
     ),
+    ninNumber: pickString(raw, 'ninNumber', 'nin_number'),
     phone: String(pick(raw, 'phone', 'phone') ?? ''),
     email: String(pick(raw, 'email', 'email') ?? ''),
     status: pick(raw, 'status', 'status') as PartnerDetail['status'],

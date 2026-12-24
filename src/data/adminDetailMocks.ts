@@ -138,6 +138,7 @@ function buildUserDetail(user: (typeof DEMO_USERS)[number]): AdminUserDetail {
             paymentFor: 'electricity',
             serviceLabel: 'Electricity',
             paymentMethod: 'wallet',
+            meterOrPhone: '04123456789',
             ipAddress: '102.89.12.44',
             userAgent: 'node',
             requestPath: '/api/v1/electricity/purchase',

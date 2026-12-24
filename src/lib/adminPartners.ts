@@ -15,7 +15,19 @@ import type {
 } from '@/types/adminPartners';
 import { normalizePartnerDetail } from '@/lib/normalizePartnerDetail';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
-import { getMockPartnerDetail } from '@/data/adminPartnersMock';
+import {
+  getMockPartnerDetail,
+  getMockPartnerTransactions,
+  getMockPartnersList,
+  mockApprovePartner,
+  mockBlockPartner,
+  mockDeactivatePartner,
+  mockRejectPartner,
+  mockReopenPartnerForReview,
+  mockRotatePartnerApiKey,
+  mockUnblockPartner,
+  mockUnblockPartnerRefunds,
+} from '@/data/adminPartnersMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -114,6 +126,9 @@ export function buildPartnersListQuery(params: PartnersListParams): URLSearchPar
 export async function getPartnersList(
   params: PartnersListParams
 ): Promise<PartnersListData> {
+  if (getAdminDemoMode()) {
+    return getMockPartnersList(null, params);
+  }
   const query = buildPartnersListQuery(params);
   return partnerRequest<PartnersListData>(`?${query}`);
 }
@@ -134,6 +149,9 @@ export async function getPartnerDetail(partnerId: string): Promise<PartnerDetail
 }
 
 export async function approvePartner(payload: PartnerActionPayload): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockApprovePartner(payload);
+  }
   return partnerRequest('/approve', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -142,6 +160,9 @@ export async function approvePartner(payload: PartnerActionPayload): Promise<unk
 }
 
 export async function rejectPartner(payload: PartnerActionPayload): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockRejectPartner(payload);
+  }
   return partnerRequest('/reject', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -150,6 +171,9 @@ export async function rejectPartner(payload: PartnerActionPayload): Promise<unkn
 }
 
 export async function reopenPartnerForReview(payload: PartnerActionPayload): Promise<PartnerDetail> {
+  if (getAdminDemoMode()) {
+    return mockReopenPartnerForReview(payload);
+  }
   const data = await partnerRequest<Record<string, unknown>>('/reopen-review', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -159,6 +183,9 @@ export async function reopenPartnerForReview(payload: PartnerActionPayload): Pro
 }
 
 export async function blockPartner(payload: PartnerActionPayload): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockBlockPartner(payload);
+  }
   return partnerRequest('/block', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -167,6 +194,9 @@ export async function blockPartner(payload: PartnerActionPayload): Promise<unkno
 }
 
 export async function unblockPartner(partnerId: string): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockUnblockPartner(partnerId);
+  }
   return partnerRequest('/unblock', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -175,6 +205,9 @@ export async function unblockPartner(partnerId: string): Promise<unknown> {
 }
 
 export async function deactivatePartner(payload: PartnerActionPayload): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockDeactivatePartner(payload);
+  }
   return partnerRequest('/deactivate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -186,6 +219,9 @@ export async function unblockPartnerRefunds(
   partnerId: string,
   note?: string
 ): Promise<PartnerDetail> {
+  if (getAdminDemoMode()) {
+    return mockUnblockPartnerRefunds(partnerId);
+  }
   const data = await partnerRequest<Record<string, unknown>>(
     `/${encodeURIComponent(partnerId)}/refunds/unblock`,
     {
@@ -204,6 +240,9 @@ export async function getPartnerTransactions(
   items: PartnerTransactionItem[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }> {
+  if (getAdminDemoMode()) {
+    return getMockPartnerTransactions(partnerId, params);
+  }
   const query = new URLSearchParams();
   if (params?.page) query.set('page', String(params.page));
   if (params?.status) query.set('status', params.status);
@@ -216,6 +255,9 @@ export async function rotatePartnerApiKey(
   partnerId: string,
   keyType: 'test' | 'live'
 ): Promise<PartnerApiKeyRotateResult> {
+  if (getAdminDemoMode()) {
+    return mockRotatePartnerApiKey(partnerId, keyType);
+  }
   return partnerRequest(`/${encodeURIComponent(partnerId)}/api-keys/${keyType}/rotate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

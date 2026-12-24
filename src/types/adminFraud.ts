@@ -21,6 +21,7 @@ export type FraudEvent = {
   paymentFor: string | null;
   serviceLabel: string | null;
   paymentMethod: string | null;
+  meterOrPhone: string | null;
   ipAddress: string | null;
   userAgent: string | null;
   requestPath: string | null;

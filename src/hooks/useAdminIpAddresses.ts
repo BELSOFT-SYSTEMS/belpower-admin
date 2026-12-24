@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminAnalytics } from '@/context/AdminAnalyticsContext';
-import { getAdminDemoMode } from '@/lib/adminDemoMode';
 import { getIpAddressStats, getIpAddressesList } from '@/lib/adminIpAddresses';
 import type {
   IpAddressCategoryFilter,
@@ -49,13 +48,6 @@ export function useAdminIpAddresses(options: UseAdminIpAddressesOptions = {}) {
     setError(null);
 
     try {
-      if (getAdminDemoMode()) {
-        setItems([]);
-        setPagination({ page: 1, limit, total: 0, totalPages: 1 });
-        setStats(EMPTY_STATS);
-        return;
-      }
-
       const listPromise = getIpAddressesList({ page, limit, category, search });
       const statsPromise = page === 1 ? getIpAddressStats() : Promise.resolve(null);
       const [listData, statsData] = await Promise.all([listPromise, statsPromise]);

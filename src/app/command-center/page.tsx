@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   FaHome,
   FaUsers,
@@ -24,6 +24,7 @@ import { formatLastActive } from '@/utils/formatLastActive';
 import { getInitialsFromDisplayName } from '@/utils/userAvatar';
 import { ProtectedRoute } from '@/components/admin/ProtectedRoute';
 import { useAdminAuth } from '@/context/AdminAuthContext';
+import { getDefaultAdminPath } from '@/utils/adminNavAccess';
 import { formatAdminRole, getRolePillClass } from '@/utils/adminRoleDisplay';
 import { useDashboardOverview } from '@/hooks/useDashboardOverview';
 import {
@@ -67,9 +68,11 @@ type StatCard = {
 
 function DashboardHome() {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const userIdFilter = searchParams.get('userId') ?? undefined;
   const { displayName, admin, canAccess } = useAdminAuth();
+  const canViewDashboard = canAccess('dashboard.view');
   const canViewFraud = canAccess('fraud.view');
   const canViewUsers = canAccess('users.list');
   const canViewPartners = canAccess('partners.list');
@@ -315,10 +318,16 @@ function DashboardHome() {
     audiences,
   ]);
 
-  if (!canAccess('dashboard.view')) {
+  useEffect(() => {
+    if (!canViewDashboard) {
+      router.replace(getDefaultAdminPath(admin));
+    }
+  }, [admin, canViewDashboard, router]);
+
+  if (!canViewDashboard) {
     return (
       <div className="admin_homePage admin_home_loading">
-        <p className="admin_home_error">You do not have permission to view the dashboard.</p>
+        <Loader2 className="h-10 w-10 animate-spin text-blue-500" />
       </div>
     );
   }

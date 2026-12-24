@@ -240,6 +240,25 @@ async function parseResponse<T>(res: Response, fallback: string): Promise<T> {
 export async function fetchPartnerWalletCreditPreflight(
   partnerId: string
 ): Promise<PartnerWalletCreditPreflight> {
+  if (getAdminDemoMode()) {
+    const { getMockPartnerDetail } = await import('@/data/adminPartnersMock');
+    const partner = getMockPartnerDetail(partnerId);
+    if (!partner) {
+      throw new AuthApiError('Partner not found', 'NOT_FOUND');
+    }
+    const utilityBalance = partner.utilityWalletBalance ?? partner.walletBalance ?? 0;
+    const bettingBalance = partner.bettingWalletBalance ?? 0;
+    const canCredit = partner.status === 'active';
+    return {
+      walletBalance: utilityBalance,
+      utilityBalance,
+      bettingBalance,
+      partnerStatus: partner.status,
+      canCredit,
+      blockReasons: canCredit ? [] : ['Partner must be active before wallet credit'],
+    };
+  }
+
   const res = await fetch(`${ADMIN_API_BASE}/partners/${partnerId}/wallet/credit/preflight`, {
     headers: adminHeaders(),
     cache: 'no-store',
@@ -251,6 +270,26 @@ export async function creditPartnerWalletManual(
   partnerId: string,
   payload: ManualPartnerWalletCreditPayload
 ): Promise<ManualPartnerWalletCreditResult> {
+  if (getAdminDemoMode()) {
+    const { getMockPartnerDetail } = await import('@/data/adminPartnersMock');
+    const partner = getMockPartnerDetail(partnerId);
+    if (!partner) {
+      throw new AuthApiError('Partner not found', 'NOT_FOUND');
+    }
+    const previousBalance =
+      payload.walletType === 'betting'
+        ? partner.bettingWalletBalance ?? 0
+        : partner.utilityWalletBalance ?? partner.walletBalance ?? 0;
+    return {
+      transactionId: `demo-partner-credit-${Date.now()}`,
+      reference: payload.bankReference || 'DEMO-PARTNER-WALLET-CREDIT',
+      amount: payload.amount,
+      previousBalance,
+      walletBalance: previousBalance + payload.amount,
+      walletType: payload.walletType ?? 'utility',
+    };
+  }
+
   const res = await fetch(`${ADMIN_API_BASE}/partners/${partnerId}/wallet/credit`, {
     method: 'POST',
     headers: {

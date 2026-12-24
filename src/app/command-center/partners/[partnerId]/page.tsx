@@ -254,6 +254,16 @@ function PartnerDetailContent({
   };
   const canCreditWallet =
     canAccess('partners.wallet_credit_manual') || quickActions.walletCreditManual;
+  const canViewTransactions = canAccess('transactions.list') || canAccess('transactions.detail');
+
+  useEffect(() => {
+    if (
+      (activeTab === 'transactions' && !canViewTransactions) ||
+      (activeTab === 'wallet-credit' && !canCreditWallet)
+    ) {
+      onTabChange('overview');
+    }
+  }, [activeTab, canCreditWallet, canViewTransactions, onTabChange]);
   const canManage = canAccess('partners.approve') || quickActions.approve;
   const canNotifyPartner = canAccess('notifications.manage');
   const lowBalanceIndicators = getPartnerLowBalanceIndicators(partner);
@@ -320,11 +330,15 @@ function PartnerDetailContent({
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
-    {
-      id: 'transactions',
-      label: 'Transactions',
-      badge: transactionsTabCount > 0 ? transactionsTabCount : undefined,
-    },
+    ...(canViewTransactions
+      ? [
+          {
+            id: 'transactions',
+            label: 'Transactions',
+            badge: transactionsTabCount > 0 ? transactionsTabCount : undefined,
+          },
+        ]
+      : []),
     { id: 'api', label: 'API keys', badge: partner.apiKeys?.length || undefined },
     ...(canCreditWallet ? [{ id: 'wallet-credit', label: 'Wallet credit' }] : []),
   ];
@@ -669,6 +683,18 @@ function PartnerDetailContent({
                     className="overview_value overview_value_copyable"
                   />
                 </div>
+                <div className="overview_field">
+                  <span className="overview_label">NIN</span>
+                  {partner.ninNumber ? (
+                    <AdminCopyableValue
+                      value={partner.ninNumber}
+                      variant="inline"
+                      className="overview_value overview_value_copyable"
+                    />
+                  ) : (
+                    <span className="overview_value">—</span>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -741,7 +767,7 @@ function PartnerDetailContent({
           </div>
         ) : null}
 
-        {activeTab === 'transactions' ? (
+        {activeTab === 'transactions' && canViewTransactions ? (
           <div className="tab_panel user_txn_tab_panel">
             <p className="tab_hint">
               {portalMode === 'sandbox'

@@ -11,6 +11,14 @@ import type {
   BusinessesListParams,
   BusinessActionPayload,
 } from '@/types/adminBusinesses';
+import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import {
+  getMockBusinessDetail,
+  getMockBusinessesList,
+  mockBlockBusiness,
+  mockDeactivateBusiness,
+  mockUnblockBusiness,
+} from '@/data/adminBusinessesMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -85,15 +93,24 @@ export function buildBusinessesListQuery(params: BusinessesListParams): URLSearc
 }
 
 export function getBusinessesList(params: BusinessesListParams = {}) {
+  if (getAdminDemoMode()) {
+    return Promise.resolve(getMockBusinessesList(params));
+  }
   const query = buildBusinessesListQuery(params);
   return businessRequest<BusinessesListData>(`?${query.toString()}`);
 }
 
 export function getBusinessDetail(businessId: string) {
+  if (getAdminDemoMode()) {
+    return Promise.resolve(getMockBusinessDetail(businessId));
+  }
   return businessRequest<BusinessDetail>(`/${encodeURIComponent(businessId)}`);
 }
 
 export async function blockBusiness(payload: BusinessActionPayload): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockBlockBusiness(payload);
+  }
   return businessRequest('/block', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -102,6 +119,9 @@ export async function blockBusiness(payload: BusinessActionPayload): Promise<unk
 }
 
 export async function unblockBusiness(businessId: string): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockUnblockBusiness(businessId);
+  }
   return businessRequest('/unblock', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -110,6 +130,9 @@ export async function unblockBusiness(businessId: string): Promise<unknown> {
 }
 
 export async function deactivateBusiness(payload: BusinessActionPayload): Promise<unknown> {
+  if (getAdminDemoMode()) {
+    return mockDeactivateBusiness(payload);
+  }
   return businessRequest('/deactivate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

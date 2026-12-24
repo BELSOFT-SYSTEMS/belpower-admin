@@ -19,7 +19,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     if (isLoading) return;
 
     if (!isAuthenticated) {
-      redirectToSignIn(pathname);
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      redirectToSignIn(`${pathname}${search}`);
       return;
     }
 

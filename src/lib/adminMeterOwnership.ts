@@ -1,4 +1,11 @@
 import { ADMIN_API_BASE, AuthApiError, clearAdminSession, redirectToSignIn } from '@/lib/adminAuth';
+import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import {
+  getMockMeterOwnershipClaims,
+  getMockPrimaryMeterChangeRequests,
+  mockUpdateMeterOwnershipClaimStatus,
+  mockUpdatePrimaryMeterChangeStatus,
+} from '@/data/adminMeterRequestsMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -31,6 +38,9 @@ export async function listPrimaryMeterChangeRequests(params?: {
   limit?: number;
   offset?: number;
 }) {
+  if (getAdminDemoMode()) {
+    return getMockPrimaryMeterChangeRequests(params);
+  }
   const q = new URLSearchParams();
   if (params?.status) q.set('status', params.status);
   if (params?.limit) q.set('limit', String(params.limit));
@@ -51,6 +61,9 @@ export async function updatePrimaryMeterChangeStatus(
   id: string,
   body: { status: string; admin_note?: string }
 ) {
+  if (getAdminDemoMode()) {
+    return mockUpdatePrimaryMeterChangeStatus(id, body);
+  }
   const res = await fetch(`${ADMIN_API_BASE}/primary-meter-change-requests/${id}/status`, {
     method: 'PATCH',
     headers: {
@@ -68,6 +81,9 @@ export async function listMeterOwnershipClaims(params?: {
   limit?: number;
   offset?: number;
 }) {
+  if (getAdminDemoMode()) {
+    return getMockMeterOwnershipClaims(params);
+  }
   const q = new URLSearchParams();
   if (params?.status) q.set('status', params.status);
   if (params?.limit) q.set('limit', String(params.limit));
@@ -85,6 +101,9 @@ export async function updateMeterOwnershipClaimStatus(
   id: string,
   body: { status: string; admin_note?: string }
 ) {
+  if (getAdminDemoMode()) {
+    return mockUpdateMeterOwnershipClaimStatus(id, body);
+  }
   const res = await fetch(`${ADMIN_API_BASE}/meter-ownership-claims/${id}/status`, {
     method: 'PATCH',
     headers: {

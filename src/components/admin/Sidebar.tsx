@@ -6,10 +6,8 @@ import { usePathname } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminShell } from '@/context/AdminShellContext';
-import { ADMIN_NAV_ITEMS } from '@/constants/adminNavPermissions';
-import { canAccessAdminManagement } from '@/utils/adminManagementAccess';
-import { isSuperAdminActor } from '@/utils/adminInternalTestAccess';
-import { canAccessAnalyticsReports } from '@/utils/adminAnalyticsAccess';
+import { ADMIN_SETTINGS_NAV_HREF } from '@/constants/adminNavPermissions';
+import { getVisibleAdminNavItems } from '@/utils/adminNavAccess';
 import '@/styles/adminShell.css';
 
 function SidebarNav({
@@ -20,20 +18,12 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const { canAccess, admin } = useAdminAuth();
+  const { admin } = useAdminAuth();
 
-  const navigation = ADMIN_NAV_ITEMS.filter((item) => {
-    if (item.analyticsAccess) {
-      return canAccessAnalyticsReports(admin);
-    }
-    if (item.superAdminOnly) {
-      return isSuperAdminActor(admin);
-    }
-    if (item.href === '/command-center/admins') {
-      return canAccessAdminManagement(admin);
-    }
-    return !item.permission || canAccess(item.permission);
-  });
+  const navigation = getVisibleAdminNavItems(admin);
+
+  const mainNavigation = navigation.filter((item) => item.href !== ADMIN_SETTINGS_NAV_HREF);
+  const settingsItem = navigation.find((item) => item.href === ADMIN_SETTINGS_NAV_HREF);
 
   const isNavActive = (href: string) => {
     if (href === '/command-center') {
@@ -42,24 +32,29 @@ function SidebarNav({
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const renderLink = (item: (typeof navigation)[number]) => {
+    const isActive = isNavActive(item.href);
+    return (
+      <Link
+        key={item.name}
+        href={item.href}
+        title={collapsed ? item.name : undefined}
+        onClick={onNavigate}
+        className={`admin_sidebar_link${isActive ? ' is_active' : ''}`}
+      >
+        <span className="admin_sidebar_icon">{item.icon}</span>
+        <span className="admin_sidebar_label">{item.name}</span>
+      </Link>
+    );
+  };
+
   return (
-    <nav className="admin_sidebar_nav">
-      {navigation.map((item) => {
-        const isActive = isNavActive(item.href);
-        return (
-          <Link
-            key={item.name}
-            href={item.href}
-            title={collapsed ? item.name : undefined}
-            onClick={onNavigate}
-            className={`admin_sidebar_link${isActive ? ' is_active' : ''}`}
-          >
-            <span className="admin_sidebar_icon">{item.icon}</span>
-            <span className="admin_sidebar_label">{item.name}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav className="admin_sidebar_nav">{mainNavigation.map(renderLink)}</nav>
+      {settingsItem ? (
+        <div className="admin_sidebar_footer">{renderLink(settingsItem)}</div>
+      ) : null}
+    </>
   );
 }
 

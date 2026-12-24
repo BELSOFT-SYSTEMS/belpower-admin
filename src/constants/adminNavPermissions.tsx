@@ -9,7 +9,6 @@ import {
   FaServer,
   FaUserShield,
   FaBell,
-  FaEnvelope,
   FaShieldAlt,
   FaHandshake,
   FaCalendarAlt,
@@ -38,6 +37,24 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     permission: 'dashboard.view',
   },
   {
+    name: 'Transactions',
+    href: '/command-center/transactions',
+    icon: <FaExchangeAlt className="w-5 h-5" />,
+    permission: 'transactions.list',
+  },
+  {
+    name: 'Wallet',
+    href: '/command-center/wallet',
+    icon: <FaWallet className="w-5 h-5" />,
+    permission: 'transactions.list',
+  },
+  {
+    name: 'Schedules',
+    href: '/command-center/schedules',
+    icon: <FaCalendarAlt className="w-5 h-5" />,
+    permission: 'transactions.list',
+  },
+  {
     name: 'Users',
     href: '/command-center/users',
     icon: <FaUsers className="w-5 h-5" />,
@@ -56,16 +73,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     permission: 'businesses.list',
   },
   {
-    name: 'Transactions',
-    href: '/command-center/transactions',
-    icon: <FaExchangeAlt className="w-5 h-5" />,
-    permission: 'transactions.list',
-  },
-  {
-    name: 'Schedules',
-    href: '/command-center/schedules',
-    icon: <FaCalendarAlt className="w-5 h-5" />,
-    permission: 'transactions.list',
+    name: 'Meter Requests',
+    href: '/command-center/meter-requests',
+    icon: <FaBolt className="w-5 h-5" />,
+    permission: 'meters.verify',
   },
   {
     name: 'Check Meter',
@@ -74,22 +85,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     permission: 'meters.verify',
   },
   {
-    name: 'Meter Requests',
-    href: '/command-center/meter-requests',
-    icon: <FaBolt className="w-5 h-5" />,
-    permission: 'meters.verify',
-  },
-  {
-    name: 'Wallet',
-    href: '/command-center/wallet',
-    icon: <FaWallet className="w-5 h-5" />,
-    permission: 'transactions.list',
-  },
-  {
-    name: 'Analytics & Reports',
-    href: '/command-center/analytics',
-    icon: <FaChartPie className="w-5 h-5" />,
-    analyticsAccess: true,
+    name: 'Fraud Events',
+    href: '/command-center/security/fraud-events',
+    icon: <FaShieldAlt className="w-5 h-5" />,
+    permission: 'fraud.view',
   },
   {
     name: 'Service Availability',
@@ -98,16 +97,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     permission: 'services.availability',
   },
   {
-    name: 'Fraud Events',
-    href: '/command-center/security/fraud-events',
-    icon: <FaShieldAlt className="w-5 h-5" />,
-    permission: 'fraud.view',
-  },
-  {
-    name: 'Admin Management',
-    href: '/command-center/admins',
-    icon: <FaUserShield className="w-5 h-5" />,
-    permission: 'admins.list',
+    name: 'Analytics & Reports',
+    href: '/command-center/analytics',
+    icon: <FaChartPie className="w-5 h-5" />,
+    analyticsAccess: true,
   },
   {
     name: 'Notifications',
@@ -116,10 +109,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     permission: 'notifications.manage',
   },
   {
-    name: 'Messages',
-    href: '/command-center/messages',
-    icon: <FaEnvelope className="w-5 h-5" />,
-    permission: 'messages.view',
+    name: 'Admin Management',
+    href: '/command-center/admins',
+    icon: <FaUserShield className="w-5 h-5" />,
+    permission: 'admins.list',
   },
   {
     name: 'Settings',
@@ -128,6 +121,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     permission: 'system.maintenance',
   },
 ];
+
+export const ADMIN_SETTINGS_NAV_HREF = '/command-center/settings';
 
 export const PUBLIC_ADMIN_PATHS = [
   '/command-center/sign-in',

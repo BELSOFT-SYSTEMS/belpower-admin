@@ -44,6 +44,7 @@ import { BillPurchaseTab } from '@/components/admin/users/billPurchase/BillPurch
 import { ManualWalletCreditPanel } from '@/components/admin/users/walletCredit/ManualWalletCreditPanel';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminUserDetail } from '@/hooks/useAdminUserDetail';
+import { useAdminUserSessions } from '@/hooks/useAdminUserSessions';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
 import {
   activateUser,
@@ -307,6 +308,15 @@ function UserDetailContent({
     canAccess('users.purchase_bills') || Boolean(quickActions.purchaseBills);
   const canWalletCredit =
     canAccess('users.wallet_credit_manual') || Boolean(quickActions.walletCreditManual);
+  const canViewTransactions = canAccess('transactions.list') || canAccess('transactions.detail');
+  const canViewMeters = canAccess('users.detail') || canAccess('meters.verify');
+  const canViewSessions = canAccess('sessions.users.view');
+  const canViewLogs = canAccess('activity_logs.view');
+  const canViewSecurity = canAccess('fraud.view');
+  const { sessions, isLoading: sessionsLoading, error: sessionsError } = useAdminUserSessions(
+    detail.id,
+    canViewSessions
+  );
   const actions = getDetailActionAvailability(displayStatus);
 
   const suspiciousTxnCount = detail.suspiciousTransactionCount;
@@ -384,20 +394,38 @@ function UserDetailContent({
     ...(canWalletCredit && displayStatus !== 'deleted'
       ? [{ id: 'wallet-credit', label: 'Wallet credit' }]
       : []),
-    {
-      id: 'transactions',
-      label: 'Transactions',
-      badge: transactionsTabCount > 0 ? transactionsTabCount : undefined,
-    },
-    { id: 'meters', label: 'Meters', badge: savedMetersOnly.length },
-    { id: 'sessions', label: 'Sessions', badge: detail.sessions.length },
-    { id: 'logs', label: 'Activity logs' },
-    {
-      id: 'security',
-      label: 'Security',
-      badge: detail.suspiciousActivity ? '!' : undefined,
-    },
+    ...(canViewTransactions
+      ? [
+          {
+            id: 'transactions',
+            label: 'Transactions',
+            badge: transactionsTabCount > 0 ? transactionsTabCount : undefined,
+          },
+        ]
+      : []),
+    ...(canViewMeters ? [{ id: 'meters', label: 'Meters', badge: savedMetersOnly.length }] : []),
+    ...(canViewSessions
+      ? [{ id: 'sessions', label: 'Sessions', badge: sessions.length || undefined }]
+      : []),
+    ...(canViewLogs ? [{ id: 'logs', label: 'Activity logs' }] : []),
+    ...(canViewSecurity
+      ? [
+          {
+            id: 'security',
+            label: 'Security',
+            badge: detail.suspiciousActivity ? '!' : undefined,
+          },
+        ]
+      : []),
   ];
+
+  const visibleTabIds = tabs.map((tab) => tab.id).join(',');
+
+  useEffect(() => {
+    if (!visibleTabIds.split(',').includes(activeTab)) {
+      onTabChange('overview');
+    }
+  }, [activeTab, onTabChange, visibleTabIds]);
 
   const renderHeaderActions = () =>
     quickActions.message ? (
@@ -717,7 +745,7 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'bill-purchase' && (
+        {activeTab === 'bill-purchase' && canPurchaseBills && displayStatus !== 'deleted' && (
           <div className="tab_panel">
             <BillPurchaseTab
               userId={detail.id}
@@ -729,7 +757,7 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'wallet-credit' && (
+        {activeTab === 'wallet-credit' && canWalletCredit && displayStatus !== 'deleted' && (
           <div className="tab_panel">
             <ManualWalletCreditPanel
               userId={detail.id}
@@ -738,7 +766,7 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'transactions' && (
+        {activeTab === 'transactions' && canViewTransactions && (
           <div className="tab_panel user_txn_tab_panel">
             <div className="tab_hint_row">
               <p className="tab_hint">
@@ -773,7 +801,7 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'meters' && (
+        {activeTab === 'meters' && canViewMeters && (
           <div className="tab_panel meters_tab">
             {savedMetersOnly.length > 0 ? (
               <div className="meters_tab_list">
@@ -841,9 +869,13 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'sessions' && (
+        {activeTab === 'sessions' && canViewSessions && (
           <div className="tab_panel">
-            {detail.sessions.length > 0 ? (
+            {sessionsLoading ? (
+              <p className="empty_fallback">Loading sessions…</p>
+            ) : sessionsError ? (
+              <p className="empty_fallback">{sessionsError}</p>
+            ) : sessions.length > 0 ? (
               <table className="admin_data_table">
                 <thead>
                   <tr>
@@ -855,7 +887,7 @@ function UserDetailContent({
                   </tr>
                 </thead>
                 <tbody>
-                  {detail.sessions.map((s) => (
+                  {sessions.map((s) => (
                     <tr key={s.id}>
                       <td>{s.device}</td>
                       <td>{s.ip}</td>
@@ -872,7 +904,7 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'logs' && (
+        {activeTab === 'logs' && canViewLogs && (
           <div className="tab_panel">
             {detail.logs.length > 0 ? (
               <table className="admin_data_table">
@@ -901,7 +933,7 @@ function UserDetailContent({
           </div>
         )}
 
-        {activeTab === 'security' && (
+        {activeTab === 'security' && canViewSecurity && (
           <div className="tab_panel security_tab">
             <div className={`security_risk_banner security_risk_${security.riskLevel}`}>
               <div className="security_risk_icon" aria-hidden>

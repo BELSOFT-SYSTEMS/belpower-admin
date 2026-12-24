@@ -18,9 +18,10 @@ import {
 import { AdminRowCheckbox } from '@/components/admin/ui/AdminRowCheckbox';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminFraudEvents } from '@/hooks/useAdminFraudEvents';
+import { useAdminTransactionDetail } from '@/hooks/useAdminTransactionDetail';
 import { useFraudScanRunner } from '@/hooks/useFraudScanRunner';
 import { useBulkSelection } from '@/hooks/useBulkSelection';
-import { bulkReviewFraudEvents, reviewFraudEvent } from '@/lib/adminFraud';
+import { bulkReviewFraudEvents, getFraudEventById, reviewFraudEvent } from '@/lib/adminFraud';
 import { formatPrice } from '@/utils/FormatPrice';
 import { formatLastActive } from '@/utils/formatLastActive';
 import { formatAdminDateTime } from '@/utils/formatAdminDate';
@@ -67,6 +68,9 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
   const [severityFilter, setSeverityFilter] = useState<FraudSeverity | ''>('');
   const [reviewFilter, setReviewFilter] = useState<FraudReviewStatus | ''>('open');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [fetchedEvent, setFetchedEvent] = useState<FraudEvent | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -96,10 +100,66 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
     if (eventIdParam) setSelectedEventId(eventIdParam);
   }, [eventIdParam]);
 
-  const selectedEvent = useMemo(
-    () => events.find((event) => event.id === selectedEventId) ?? null,
-    [events, selectedEventId]
+  useEffect(() => {
+    if (!selectedEventId) {
+      setFetchedEvent(null);
+      setDetailError(null);
+      setDetailLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setDetailLoading(true);
+    setDetailError(null);
+
+    getFraudEventById(selectedEventId)
+      .then((event) => {
+        if (!cancelled) setFetchedEvent(event);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setFetchedEvent(null);
+          setDetailError(err instanceof Error ? err.message : 'Failed to load fraud event');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEventId]);
+
+  const selectedEvent = useMemo(() => {
+    if (fetchedEvent && fetchedEvent.id === selectedEventId) return fetchedEvent;
+    return events.find((event) => event.id === selectedEventId) ?? null;
+  }, [events, fetchedEvent, selectedEventId]);
+
+  const needsLinkedTransaction =
+    Boolean(selectedEvent?.transactionId) &&
+    (selectedEvent?.amount == null ||
+      !selectedEvent.meterOrPhone ||
+      !selectedEvent.paymentMethod ||
+      !selectedEvent.serviceLabel);
+  const { detail: linkedTransaction } = useAdminTransactionDetail(
+    needsLinkedTransaction ? selectedEvent?.transactionId ?? '' : ''
   );
+
+  const investigationAmount = selectedEvent?.amount ?? linkedTransaction?.amount ?? null;
+  const investigationMeterOrPhone =
+    selectedEvent?.meterOrPhone ||
+    linkedTransaction?.meterNumber ||
+    linkedTransaction?.phoneNumber ||
+    linkedTransaction?.smartcardNumber ||
+    null;
+  const investigationPaymentMethod =
+    selectedEvent?.paymentMethod || linkedTransaction?.paymentMethod || null;
+  const investigationService =
+    selectedEvent?.serviceLabel ||
+    selectedEvent?.paymentFor ||
+    linkedTransaction?.type ||
+    null;
 
   const fraudEventsReturn = useMemo(() => {
     const params = new URLSearchParams();
@@ -250,6 +310,10 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
       });
       setReviewNotes('');
       await refresh();
+      if (selectedEventId) {
+        const updated = await getFraudEventById(selectedEventId);
+        setFetchedEvent(updated);
+      }
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Failed to update event');
     } finally {
@@ -484,18 +548,22 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
           )}
         </section>
 
-        <aside className="fraud_event_detail_panel admin_panel_card">
-          {!selectedEvent ? (
+        <aside className="fraud_event_detail_panel admin_panel_card fraud_investigation_card">
+          {detailLoading && !selectedEvent ? (
+            <p className="empty_fallback">Loading investigation…</p>
+          ) : detailError && !selectedEvent ? (
+            <p className="empty_fallback">{detailError}</p>
+          ) : !selectedEvent ? (
             <p className="empty_fallback">Select an event to view details.</p>
           ) : (
             <>
               <div className="fraud_event_detail_header">
-                <h2>{selectedEvent.eventType}</h2>
+                <h2>Investigation</h2>
                 <span className={severityPillClass(selectedEvent.severity)}>
                   {selectedEvent.severity}
                 </span>
               </div>
-
+              <p className="fraud_investigation_kicker">{selectedEvent.eventType}</p>
               <p className="fraud_event_detail_message">{selectedEvent.message}</p>
 
               <div className="fraud_event_detail_grid">
@@ -513,21 +581,35 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
                     {selectedEvent.reviewStatus}
                   </span>
                 </div>
-                {selectedEvent.amount != null && (
-                  <div>
-                    <span className="fraud_detail_label">Amount</span>
-                    <span>{formatPrice(selectedEvent.amount)}</span>
-                  </div>
-                )}
-                {selectedEvent.serviceLabel && (
-                  <div>
-                    <span className="fraud_detail_label">Service</span>
-                    <span>{selectedEvent.serviceLabel}</span>
-                  </div>
-                )}
-                {selectedEvent.transactionId && (
-                  <div>
-                    <span className="fraud_detail_label">Transaction</span>
+                <div>
+                  <span className="fraud_detail_label">Amount</span>
+                  <span>
+                    {investigationAmount != null ? formatPrice(investigationAmount) : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="fraud_detail_label">Service</span>
+                  <span>{investigationService || '—'}</span>
+                </div>
+                <div>
+                  <span className="fraud_detail_label">Meter or phone</span>
+                  <span>{investigationMeterOrPhone || '—'}</span>
+                </div>
+                <div>
+                  <span className="fraud_detail_label">Payment method</span>
+                  <span>{investigationPaymentMethod || '—'}</span>
+                </div>
+                <div>
+                  <span className="fraud_detail_label">IP</span>
+                  <span>{selectedEvent.ipAddress || '—'}</span>
+                </div>
+                <div className="fraud_detail_full">
+                  <span className="fraud_detail_label">Device</span>
+                  <span>{selectedEvent.userAgent || '—'}</span>
+                </div>
+                <div>
+                  <span className="fraud_detail_label">Transaction</span>
+                  {selectedEvent.transactionId ? (
                     <Link
                       href={withAdminReturn(
                         `/command-center/transactions/${selectedEvent.transactionId}`,
@@ -536,8 +618,10 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
                     >
                       {selectedEvent.transactionReference || selectedEvent.transactionId}
                     </Link>
-                  </div>
-                )}
+                  ) : (
+                    <span>—</span>
+                  )}
+                </div>
                 {selectedEvent.transactionCreatedAt && (
                   <div>
                     <span className="fraud_detail_label">Transaction date</span>
@@ -557,18 +641,6 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
                     </Link>
                   </div>
                 )}
-                {selectedEvent.ipAddress && (
-                  <div>
-                    <span className="fraud_detail_label">IP</span>
-                    <span>{selectedEvent.ipAddress}</span>
-                  </div>
-                )}
-                {selectedEvent.userAgent && (
-                  <div className="fraud_detail_full">
-                    <span className="fraud_detail_label">User-Agent</span>
-                    <span>{selectedEvent.userAgent}</span>
-                  </div>
-                )}
                 {selectedEvent.requestPath && (
                   <div>
                     <span className="fraud_detail_label">Request path</span>
@@ -579,6 +651,15 @@ function FraudEventsContent({ hidePageHeader = false }: { hidePageHeader?: boole
                   <span className="fraud_detail_label">Detected</span>
                   <span>{formatAdminDateTime(selectedEvent.createdAt)}</span>
                 </div>
+              </div>
+
+              <div className="fraud_raw_details">
+                <span className="fraud_detail_label">Raw extra details</span>
+                <pre>
+                  {selectedEvent.payload
+                    ? JSON.stringify(selectedEvent.payload, null, 2)
+                    : 'No extra details recorded.'}
+                </pre>
               </div>
 
               {selectedEvent.isInternalTestAccount && (

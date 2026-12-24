@@ -21,6 +21,7 @@ import {
   SetupRequiredError,
 } from '@/lib/adminAuth';
 import { useAdminAuth } from '@/context/AdminAuthContext';
+import { resolveAdminLandingPath } from '@/utils/adminNavAccess';
 
 const adminLoginSchema = z.object({
   email: z.string().email('Invalid email address').min(1, 'Email is required'),
@@ -42,7 +43,7 @@ export default function AdminLoginPage() {
   const [pendingPassword, setPendingPassword] = useState('');
   const [pendingRememberMe, setPendingRememberMe] = useState(false);
   const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>();
-  const redirectTo = searchParams?.get('from') || '/command-center';
+  const redirectFrom = searchParams?.get('from');
 
   useEffect(() => {
     setRememberMe(getRememberMePreference());
@@ -82,7 +83,7 @@ export default function AdminLoginPage() {
       const profile = saveLoginResult({ token: result.token, user: result.profile }, { remember: rememberMe });
       setAdmin(profile);
       toast.success('Login successful');
-      window.location.href = redirectTo;
+      window.location.href = resolveAdminLandingPath(redirectFrom, profile);
     } catch (error) {
       console.error('Login error:', error);
       if (error instanceof SetupRequiredError) {
@@ -105,7 +106,7 @@ export default function AdminLoginPage() {
     const profile = await adminVerifyOtp(pendingEmail, otp, { remember: pendingRememberMe });
     setAdmin(profile);
     toast.success('Login successful');
-    window.location.href = redirectTo;
+    window.location.href = resolveAdminLandingPath(redirectFrom, profile);
   };
 
   const handleOtpResend = async () => {

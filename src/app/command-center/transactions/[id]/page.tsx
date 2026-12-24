@@ -93,9 +93,13 @@ export default function TransactionDetailPage() {
   useEffect(() => {
     const tab = searchParams.get('tab');
     if (tab && TABS.some((item) => item.id === tab)) {
+      if (tab === 'fraud' && !canAccess('fraud.view')) {
+        setActiveTab('overview');
+        return;
+      }
       setActiveTab(tab);
     }
-  }, [searchParams]);
+  }, [canAccess, searchParams]);
 
   const transaction = useMemo(
     () => (detail ? mapApiTransactionDetail(detail) : null),
@@ -292,13 +296,18 @@ export default function TransactionDetailPage() {
   }
 
   const iconSrc = getTransactionIcon(transaction);
+  const canViewFraud = canAccess('fraud.view');
   const tabs = [
     ...TABS.slice(0, 3),
-    {
-      id: 'fraud',
-      label: 'Fraud & audit',
-      badge: transaction.suspicious ? '!' : undefined,
-    },
+    ...(canViewFraud
+      ? [
+          {
+            id: 'fraud',
+            label: 'Fraud & audit',
+            badge: transaction.suspicious ? '!' : undefined,
+          },
+        ]
+      : []),
   ];
   const quickActions = detail.quickActions;
   const showReview = Boolean(quickActions.review);
@@ -660,7 +669,7 @@ export default function TransactionDetailPage() {
           </div>
         )}
 
-        {activeTab === 'fraud' && (
+        {activeTab === 'fraud' && canViewFraud && (
           <div className="tab_panel">
             <TransactionFraudAudit transaction={transaction} fraud={detail.fraud} />
           </div>

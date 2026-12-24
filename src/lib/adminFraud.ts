@@ -21,6 +21,16 @@ import type {
   FraudScanResult,
   FraudScanStepResult,
 } from '@/types/adminFraud';
+import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import {
+  getMockFraudEventById,
+  getMockFraudEventStats,
+  getMockFraudEventsList,
+  getMockFraudScanResult,
+  getMockFraudScanStep,
+  mockBulkReviewFraudEvents,
+  mockReviewFraudEvent,
+} from '@/data/adminFraudMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -69,6 +79,9 @@ async function handleResponse<T>(res: Response, fallback: string): Promise<T> {
 }
 
 export async function getFraudEventStats(): Promise<FraudEventStats> {
+  if (getAdminDemoMode()) {
+    return getMockFraudEventStats();
+  }
   let res: Response;
   try {
     res = await fetch(`${ADMIN_API_BASE}/fraud-events/stats`, {
@@ -89,6 +102,9 @@ export async function getFraudEventStats(): Promise<FraudEventStats> {
 export async function getFraudEventsList(
   params: FraudEventsListParams = {}
 ): Promise<FraudEventsListData> {
+  if (getAdminDemoMode()) {
+    return getMockFraudEventsList(params);
+  }
   const query = buildFraudEventsQuery(params);
 
   let res: Response;
@@ -109,6 +125,9 @@ export async function getFraudEventsList(
 }
 
 export async function getFraudEventById(eventId: string): Promise<FraudEvent> {
+  if (getAdminDemoMode()) {
+    return getMockFraudEventById(eventId);
+  }
   let res: Response;
   try {
     res = await fetch(`${ADMIN_API_BASE}/fraud-events/${eventId}`, {
@@ -130,6 +149,9 @@ export async function reviewFraudEvent(
   eventId: string,
   payload: ReviewFraudEventPayload
 ): Promise<FraudEvent> {
+  if (getAdminDemoMode()) {
+    return mockReviewFraudEvent(eventId, payload);
+  }
   let res: Response;
   try {
     res = await fetch(`${ADMIN_API_BASE}/fraud-events/${eventId}/review`, {
@@ -151,6 +173,9 @@ export async function reviewFraudEvent(
 export async function bulkReviewFraudEvents(
   payload: BulkReviewFraudEventsPayload
 ): Promise<BulkReviewFraudEventsResult> {
+  if (getAdminDemoMode()) {
+    return mockBulkReviewFraudEvents(payload);
+  }
   let res: Response;
   try {
     res = await fetch(`${ADMIN_API_BASE}/fraud-events/bulk-review`, {
@@ -241,25 +266,40 @@ async function postFraudScan(path: string): Promise<Record<string, unknown>> {
 }
 
 export async function beginFraudScan(): Promise<{ startedAt: string }> {
+  if (getAdminDemoMode()) {
+    return { startedAt: new Date().toISOString() };
+  }
   const data = await postFraudScan('/run-scan/begin');
   return { startedAt: String(data.startedAt ?? data.started_at ?? '') };
 }
 
 export async function runFraudScanCheck(checkId: string): Promise<FraudScanStepResult> {
+  if (getAdminDemoMode()) {
+    return getMockFraudScanStep(checkId);
+  }
   const data = await postFraudScan(`/run-scan/checks/${encodeURIComponent(checkId)}`);
   return normalizeFraudScanStepResult(data);
 }
 
 export async function finishFraudScan(): Promise<FraudScanResult> {
+  if (getAdminDemoMode()) {
+    return getMockFraudScanResult();
+  }
   const data = await postFraudScan('/run-scan/finish');
   return normalizeFraudScanResult(data);
 }
 
 export async function cancelFraudScan(): Promise<void> {
+  if (getAdminDemoMode()) {
+    return;
+  }
   await postFraudScan('/run-scan/cancel');
 }
 
 export async function runFraudScan(): Promise<FraudScanResult> {
+  if (getAdminDemoMode()) {
+    return getMockFraudScanResult();
+  }
   const data = await postFraudScan('/run-scan');
   return normalizeFraudScanResult(data);
 }

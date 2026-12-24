@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   FaArrowLeft,
@@ -59,7 +59,7 @@ export default function AdminDetailPage() {
   const router = useRouter();
   const params = useParams<{ adminId: string }>();
   const adminId = params?.adminId ?? '';
-  const { admin: actor, refreshProfile } = useAdminAuth();
+  const { admin: actor, canAccess, refreshProfile } = useAdminAuth();
   const { admin, logs, isLoading, error, refresh } = useAdminDetail(adminId);
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -83,16 +83,27 @@ export default function AdminDetailPage() {
     [actor, admin]
   );
 
+  const canViewActivity = canAccess('activity_logs.view');
+  const canViewPermissions = canAccess('permissions.matrix') || canAccess('admins.view');
+  const canViewSessions = canAccess('sessions.admins.view');
+  const canViewTwoFactor = canAccess('2fa.manage') || actor?.id === admin?.id;
+
   const tabs = useMemo(
     () => [
       { id: 'overview', label: 'Overview' },
-      { id: 'activity', label: 'Activity', badge: logs.length },
-      { id: 'permissions', label: 'Permissions' },
-      { id: 'sessions', label: 'Sessions' },
-      { id: 'security', label: '2FA' },
+      ...(canViewActivity ? [{ id: 'activity', label: 'Activity', badge: logs.length }] : []),
+      ...(canViewPermissions ? [{ id: 'permissions', label: 'Permissions' }] : []),
+      ...(canViewSessions ? [{ id: 'sessions', label: 'Sessions' }] : []),
+      ...(canViewTwoFactor ? [{ id: 'security', label: '2FA' }] : []),
     ],
-    [logs.length]
+    [canViewActivity, canViewPermissions, canViewSessions, canViewTwoFactor, logs.length]
   );
+
+  useEffect(() => {
+    if (!tabs.some((tab) => tab.id === activeTab)) {
+      setActiveTab('overview');
+    }
+  }, [activeTab, tabs]);
 
   const editInitial = useMemo<AdminFormValues | undefined>(() => {
     if (!admin) return undefined;
@@ -397,7 +408,7 @@ export default function AdminDetailPage() {
             </div>
           )}
 
-          {activeTab === 'activity' && (
+          {activeTab === 'activity' && canViewActivity && (
             <div className="tab_panel logs_section">
               <h2 className="overview_section_title">Activity log</h2>
               <p className="activity_log_hint">Click a row to view full details.</p>
@@ -460,7 +471,7 @@ export default function AdminDetailPage() {
             </div>
           )}
 
-          {activeTab === 'permissions' && (
+          {activeTab === 'permissions' && canViewPermissions && (
             <div className="tab_panel">
               <h2 className="overview_section_title">Permissions</h2>
               <p className="activity_log_hint">
@@ -471,13 +482,13 @@ export default function AdminDetailPage() {
             </div>
           )}
 
-          {activeTab === 'sessions' && (
+          {activeTab === 'sessions' && canViewSessions && (
             <div className="tab_panel">
               <AdminSessionsPanel adminId={admin.id} />
             </div>
           )}
 
-          {activeTab === 'security' && (
+          {activeTab === 'security' && canViewTwoFactor && (
             <div className="tab_panel">
               <AdminTwoFactorPanel
                 enabled={Boolean(admin.two_factor_enabled)}

@@ -17,6 +17,17 @@ import type {
   IpAddressesListParams,
   IpAddressStats,
 } from '@/types/adminIpAddresses';
+import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import {
+  getMockIpAddressLookup,
+  getMockIpAddressStats,
+  getMockIpAddressesList,
+  mockBanIpAddressForever,
+  mockBlockIpAddress,
+  mockRemoveIpWhitelist,
+  mockUnblockIpAddress,
+  mockWhitelistIpAddress,
+} from '@/data/adminFraudMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -80,6 +91,9 @@ async function postAction(path: string, payload: IpAddressActionPayload) {
 }
 
 export async function getIpAddressStats(): Promise<IpAddressStats> {
+  if (getAdminDemoMode()) {
+    return getMockIpAddressStats();
+  }
   let res: Response;
   try {
     res = await fetch(`${ADMIN_API_BASE}/ip-addresses/stats`, {
@@ -100,6 +114,9 @@ export async function getIpAddressStats(): Promise<IpAddressStats> {
 export async function getIpAddressesList(
   params: IpAddressesListParams = {}
 ): Promise<IpAddressesListData> {
+  if (getAdminDemoMode()) {
+    return getMockIpAddressesList(params);
+  }
   const query = buildIpAddressesQuery(params);
 
   let res: Response;
@@ -120,6 +137,9 @@ export async function getIpAddressesList(
 }
 
 export async function lookupIpAddress(ipAddress: string): Promise<IpAddressLookup> {
+  if (getAdminDemoMode()) {
+    return getMockIpAddressLookup(ipAddress);
+  }
   let res: Response;
   try {
     res = await fetch(`${ADMIN_API_BASE}/ip-addresses/lookup/${encodeURIComponent(ipAddress)}`, {
@@ -138,21 +158,36 @@ export async function lookupIpAddress(ipAddress: string): Promise<IpAddressLooku
 }
 
 export async function blockIpAddress(payload: IpAddressActionPayload) {
+  if (getAdminDemoMode()) {
+    return mockBlockIpAddress(payload);
+  }
   return postAction('block', payload);
 }
 
 export async function banIpAddressForever(payload: IpAddressActionPayload) {
+  if (getAdminDemoMode()) {
+    return mockBanIpAddressForever(payload);
+  }
   return postAction('ban-forever', payload);
 }
 
 export async function unblockIpAddress(payload: IpAddressActionPayload) {
+  if (getAdminDemoMode()) {
+    return mockUnblockIpAddress(payload);
+  }
   return postAction('unblock', payload);
 }
 
 export async function whitelistIpAddress(payload: IpAddressActionPayload) {
+  if (getAdminDemoMode()) {
+    return mockWhitelistIpAddress(payload);
+  }
   return postAction('whitelist', payload);
 }
 
 export async function removeIpWhitelist(payload: IpAddressActionPayload) {
+  if (getAdminDemoMode()) {
+    return mockRemoveIpWhitelist(payload);
+  }
   return postAction('remove-whitelist', payload);
 }

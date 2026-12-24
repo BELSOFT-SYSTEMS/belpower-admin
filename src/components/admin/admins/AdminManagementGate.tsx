@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { FaLock } from 'react-icons/fa';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { canAccessAdminManagement } from '@/utils/adminManagementAccess';
+import { getDefaultAdminPath } from '@/utils/adminNavAccess';
 
 type AdminManagementGateProps = {
   children: ReactNode;
@@ -18,7 +19,7 @@ export function AdminManagementGate({ children }: AdminManagementGateProps) {
 
   useEffect(() => {
     if (!isLoading && !allowed) {
-      router.replace('/command-center');
+      router.replace(getDefaultAdminPath(admin));
     }
   }, [isLoading, allowed, router]);
 

@@ -72,6 +72,7 @@ export type PartnerApiKeySummary = {
 };
 
 export type PartnerDetail = PartnerListItem & {
+  ninNumber?: string | null;
   agreedToTerms: boolean;
   notifyDiscoOutages: boolean;
   notifyLowBalance?: boolean;

@@ -16,6 +16,15 @@ import type {
   SchedulesListData,
   SchedulesListParams,
 } from '@/types/adminSchedules';
+import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import {
+  getMockScheduleDetail,
+  getMockScheduleHistory,
+  getMockSchedulesList,
+  mockCancelSchedule,
+  mockPauseSchedule,
+  mockResumeSchedule,
+} from '@/data/adminSchedulesMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -83,6 +92,9 @@ export function buildSchedulesListQuery(params: SchedulesListParams): URLSearchP
 }
 
 export async function getSchedulesList(params: SchedulesListParams): Promise<SchedulesListData> {
+  if (getAdminDemoMode()) {
+    return getMockSchedulesList(params);
+  }
   const query = buildSchedulesListQuery(params);
   const data = await scheduleRequest<{
     schedules?: Array<Record<string, unknown>>;
@@ -100,6 +112,9 @@ export async function getSchedulesList(params: SchedulesListParams): Promise<Sch
 }
 
 export async function getScheduleDetail(scheduleId: string): Promise<AdminBillSchedule> {
+  if (getAdminDemoMode()) {
+    return getMockScheduleDetail(scheduleId);
+  }
   const data = await scheduleRequest<{ schedule?: Record<string, unknown> }>(
     `schedules/${scheduleId}`
   );
@@ -107,6 +122,9 @@ export async function getScheduleDetail(scheduleId: string): Promise<AdminBillSc
 }
 
 export async function getScheduleHistory(scheduleId: string): Promise<ScheduleHistoryItem[]> {
+  if (getAdminDemoMode()) {
+    return getMockScheduleHistory(scheduleId);
+  }
   const data = await scheduleRequest<{ history?: Array<Record<string, unknown>> }>(
     `schedules/${scheduleId}/history`
   );
@@ -114,6 +132,9 @@ export async function getScheduleHistory(scheduleId: string): Promise<ScheduleHi
 }
 
 export async function pauseAdminSchedule(scheduleId: string): Promise<AdminBillSchedule> {
+  if (getAdminDemoMode()) {
+    return mockPauseSchedule(scheduleId);
+  }
   const data = await scheduleRequest<{ schedule?: Record<string, unknown> }>(
     `schedules/${scheduleId}/pause`,
     { method: 'PATCH' }
@@ -122,6 +143,9 @@ export async function pauseAdminSchedule(scheduleId: string): Promise<AdminBillS
 }
 
 export async function resumeAdminSchedule(scheduleId: string): Promise<AdminBillSchedule> {
+  if (getAdminDemoMode()) {
+    return mockResumeSchedule(scheduleId);
+  }
   const data = await scheduleRequest<{ schedule?: Record<string, unknown> }>(
     `schedules/${scheduleId}/resume`,
     { method: 'PATCH' }
@@ -130,5 +154,9 @@ export async function resumeAdminSchedule(scheduleId: string): Promise<AdminBill
 }
 
 export async function cancelAdminSchedule(scheduleId: string): Promise<void> {
+  if (getAdminDemoMode()) {
+    mockCancelSchedule(scheduleId);
+    return;
+  }
   await scheduleRequest(`schedules/${scheduleId}`, { method: 'DELETE' });
 }

@@ -34,6 +34,28 @@ function pickBool(raw: RawRecord, camel: string, snake: string, fallback = false
   return typeof value === 'boolean' ? value : fallback;
 }
 
+function pickPayloadRecipient(payload: RawRecord | undefined): string | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const keys = [
+    'recipient',
+    'meter',
+    'meterNumber',
+    'meter_number',
+    'phone',
+    'phoneNumber',
+    'phone_number',
+    'smartcard_number',
+    'account',
+  ];
+  for (const key of keys) {
+    const value = payload[key];
+    if (value == null) continue;
+    const text = String(value).trim();
+    if (text) return text;
+  }
+  return null;
+}
+
 export function normalizeFraudEvent(raw: RawRecord): FraudEvent {
   const payload = pick<RawRecord>(raw, 'payload', 'payload');
 
@@ -50,6 +72,9 @@ export function normalizeFraudEvent(raw: RawRecord): FraudEvent {
     paymentFor: pickString(raw, 'paymentFor', 'payment_for'),
     serviceLabel: pickString(raw, 'serviceLabel', 'service_label'),
     paymentMethod: pickString(raw, 'paymentMethod', 'payment_method'),
+    meterOrPhone:
+      pickString(raw, 'meterOrPhone', 'meter_or_phone') ??
+      pickPayloadRecipient(payload),
     ipAddress: pickString(raw, 'ipAddress', 'ip_address'),
     userAgent: pickString(raw, 'userAgent', 'user_agent'),
     requestPath: pickString(raw, 'requestPath', 'request_path'),

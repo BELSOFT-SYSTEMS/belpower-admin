@@ -8,6 +8,8 @@ import '@/styles/adminServiceAvailability.css';
 import '@/styles/adminShared.css';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminServiceReliability } from '@/hooks/useAdminServiceReliability';
+import { useAdminDiscoStatus } from '@/hooks/useAdminDiscoStatus';
+import { formatAdminDateTime } from '@/utils/formatAdminDate';
 import type { ReliabilityFilter } from '@/types/adminServiceReliability';
 import {
   RELIABILITY_FILTERS,
@@ -48,12 +50,15 @@ function networkBarWidths(network: {
 export default function ServiceAvailabilityPage() {
   const { canAccess } = useAdminAuth();
   const canViewPage = canAccess('services.availability');
+  const canViewDisco = canAccess('disco.manage') || canViewPage;
+  const canCheckDisco = canAccess('disco.manage');
   const [activeFilter, setActiveFilter] = useState<ReliabilityFilter>('ALL');
   const [networkOpen, setNetworkOpen] = useState(false);
 
   const { data, isLoading, isRefreshing, error, refresh } = useAdminServiceReliability({
     enabled: canViewPage,
   });
+  const disco = useAdminDiscoStatus(canViewPage && canViewDisco);
 
   const filteredProviders = useMemo(() => {
     if (!data) return [];
@@ -130,8 +135,11 @@ export default function ServiceAvailabilityPage() {
           <button
             type="button"
             className="service_refresh_btn"
-            onClick={() => refresh()}
-            disabled={isLoading || isRefreshing}
+            onClick={() => {
+              refresh();
+              if (canViewDisco) void disco.refresh();
+            }}
+            disabled={isLoading || isRefreshing || disco.isLoading}
           >
             {isRefreshing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -335,6 +343,132 @@ export default function ServiceAvailabilityPage() {
         </div>
       )}
 
+      {canViewDisco ? (
+        <section className="disco_status_section">
+          <div className="disco_status_header">
+            <div>
+              <h2>Disco Status</h2>
+              <p>Live availability checks for electricity, mobile, and cable providers.</p>
+            </div>
+            {canCheckDisco ? (
+              <button
+                type="button"
+                className="service_refresh_btn"
+                onClick={() => void disco.runCheck()}
+                disabled={disco.isChecking || disco.isLoading}
+              >
+                {disco.isChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : <FaSyncAlt />}
+                Check now
+              </button>
+            ) : null}
+          </div>
+
+          {disco.error ? (
+            <div className="service_error_panel">
+              <p>{disco.error}</p>
+              <button type="button" className="service_refresh_btn" onClick={() => void disco.refresh()}>
+                Try again
+              </button>
+            </div>
+          ) : disco.isLoading ? (
+            <div className="service_loading_panel">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+              <p>Loading disco status…</p>
+            </div>
+          ) : disco.items.length === 0 ? (
+            <p className="empty_fallback">No disco status records yet.</p>
+          ) : (
+            <div className="disco_status_table_wrap">
+              <table className="admin_data_table disco_status_table">
+                <thead>
+                  <tr>
+                    <th>Provider</th>
+                    <th>Service</th>
+                    <th>Status</th>
+                    <th>Online</th>
+                    <th>Success</th>
+                    <th>Failure</th>
+                    <th>Pending</th>
+                    <th>Last checked</th>
+                    <th>History</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {disco.items.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <strong>{item.discoName}</strong>
+                        <span className="disco_status_code">{item.discoId}</span>
+                      </td>
+                      <td>{item.serviceType || '—'}</td>
+                      <td>
+                        <span className={`pill ${item.status ? 'pill_active' : 'pill_inactive'}`}>
+                          {item.status ? 'Available' : 'Down'}
+                        </span>
+                      </td>
+                      <td>
+                        {item.providerOnline == null ? '—' : item.providerOnline ? 'Yes' : 'No'}
+                      </td>
+                      <td>{formatPercent(item.successPercentage)}</td>
+                      <td>{formatPercent(item.failurePercentage)}</td>
+                      <td>{formatPercent(item.pendingPercentage)}</td>
+                      <td>{item.lastChecked ? formatAdminDateTime(item.lastChecked) : '—'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="disco_history_btn"
+                          onClick={() => void disco.loadHistory(item.discoId)}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {disco.selectedDiscoId ? (
+            <div className="disco_history_panel">
+              <h3>History · {disco.selectedDiscoId}</h3>
+              {disco.isHistoryLoading ? (
+                <p className="empty_fallback">Loading history…</p>
+              ) : disco.history.length === 0 ? (
+                <p className="empty_fallback">No history recorded for this provider.</p>
+              ) : (
+                <table className="admin_data_table">
+                  <thead>
+                    <tr>
+                      <th>Checked</th>
+                      <th>Status</th>
+                      <th>Success</th>
+                      <th>Failure</th>
+                      <th>Pending</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {disco.history.map((row) => (
+                      <tr key={`${row.id}-${row.updatedAt ?? row.lastChecked ?? ''}`}>
+                        <td>
+                          {row.lastChecked || row.updatedAt
+                            ? formatAdminDateTime(row.lastChecked || row.updatedAt || '')
+                            : '—'}
+                        </td>
+                        <td>{row.status ? 'Available' : 'Down'}</td>
+                        <td>{formatPercent(row.successPercentage)}</td>
+                        <td>{formatPercent(row.failurePercentage)}</td>
+                        <td>{formatPercent(row.pendingPercentage)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       {networkOpen && network ? (
         <div className="admin_modal_overlay" role="presentation" onClick={() => setNetworkOpen(false)}>
           <div
@@ -347,7 +481,10 @@ export default function ServiceAvailabilityPage() {
             <div className="admin_modal_header">
               <div>
                 <h2 id="network-availability-title">BelPower network</h2>
-                <p className="network_modal_copy">Live bill purchases from the last hour.</p>
+                <p className="network_modal_copy">
+                  Live bill purchases from the last {network.windowMinutes} minutes. Wallet funding,
+                  deposits, sandbox, and customer-side failures are left out of this sample.
+                </p>
               </div>
               <button
                 type="button"
@@ -412,7 +549,17 @@ export default function ServiceAvailabilityPage() {
                         <span>Pending</span>
                         <strong>{network.pending}</strong>
                       </div>
+                      <div>
+                        <span>Excluded</span>
+                        <strong>{network.excluded}</strong>
+                      </div>
                     </dd>
+                    {network.sampleSize === 0 ? (
+                      <p className="network_sample_empty">
+                        No live bill purchases landed in this {network.windowMinutes}-minute window.
+                        A transaction from earlier today will not appear here.
+                      </p>
+                    ) : null}
                   </div>
                   <div className="network_fact_wide">
                     <dt>Updated</dt>

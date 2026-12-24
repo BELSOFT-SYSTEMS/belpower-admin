@@ -65,6 +65,7 @@ export default function BusinessDetailPage() {
   const { admin, canAccess } = useAdminAuth();
   const canManage = canManageBusinesses(admin);
   const canView = canAccess('businesses.detail') || canAccess('businesses.list');
+  const canViewTransactions = canAccess('transactions.list') || canAccess('transactions.detail');
 
   const [tab, setTab] = useState<TabId>('overview');
   const [business, setBusiness] = useState<BusinessDetail | null>(null);
@@ -130,14 +131,24 @@ export default function BusinessDetailPage() {
   const tabs = useMemo(
     () => [
       { id: 'overview' as const, label: 'Overview' },
-      {
-        id: 'transactions' as const,
-        label: 'Transactions',
-        badge: transactionsTabCount > 0 ? transactionsTabCount : undefined,
-      },
+      ...(canViewTransactions
+        ? [
+            {
+              id: 'transactions' as const,
+              label: 'Transactions',
+              badge: transactionsTabCount > 0 ? transactionsTabCount : undefined,
+            },
+          ]
+        : []),
     ],
-    [transactionsTabCount]
+    [canViewTransactions, transactionsTabCount]
   );
+
+  useEffect(() => {
+    if (!tabs.some((item) => item.id === tab)) {
+      setTab('overview');
+    }
+  }, [tab, tabs]);
 
   if (!canView) {
     return (
@@ -398,7 +409,7 @@ export default function BusinessDetailPage() {
               </section>
             ) : null}
           </div>
-        ) : (
+        ) : tab === 'transactions' && canViewTransactions ? (
           <div className="tab_panel">
             <AdminTransactionsListPanel
               businessId={business.id}
@@ -408,7 +419,7 @@ export default function BusinessDetailPage() {
               onPaginationTotalChange={setTransactionsTabCount}
             />
           </div>
-        )}
+        ) : null}
       </div>
 
       <BusinessQuickActionModal

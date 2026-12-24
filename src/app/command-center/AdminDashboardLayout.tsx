@@ -11,6 +11,7 @@ import { formatAdminDocumentTitle } from '@/utils/adminPageTitle';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { redirectToSignIn } from '@/lib/adminAuth';
 import { isPublicAdminRoute } from '@/utils/adminPublicRoutes';
+import { canAccessAdminPath, resolveAdminLandingPath } from '@/utils/adminNavAccess';
 import '@/styles/adminShell.css';
 
 type AdminDashboardProps = {
@@ -19,7 +20,7 @@ type AdminDashboardProps = {
 
 export default function AdminDashboardLayout({ children }: AdminDashboardProps) {
   const pathname = usePathname();
-  const { isAuthenticated, isLoading } = useAdminAuth();
+  const { admin, isAuthenticated, isLoading } = useAdminAuth();
   const isPublicRoute = isPublicAdminRoute(pathname);
 
   useEffect(() => {
@@ -30,16 +31,24 @@ export default function AdminDashboardLayout({ children }: AdminDashboardProps) 
     if (isLoading) return;
 
     if (!isAuthenticated && !isPublicRoute) {
-      redirectToSignIn(pathname);
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      redirectToSignIn(`${pathname}${search}`);
       return;
     }
 
     if (isAuthenticated && pathname === '/command-center/sign-in') {
       const searchParams = new URLSearchParams(window.location.search);
-      const from = searchParams.get('from') || '/command-center';
-      window.location.href = from;
+      window.location.href = resolveAdminLandingPath(searchParams.get('from'), admin);
+      return;
     }
-  }, [isLoading, isAuthenticated, isPublicRoute, pathname]);
+
+    if (isAuthenticated && !canAccessAdminPath(pathname, admin)) {
+      const fallback = resolveAdminLandingPath(null, admin);
+      if (pathname !== fallback) {
+        window.location.replace(fallback);
+      }
+    }
+  }, [admin, isLoading, isAuthenticated, isPublicRoute, pathname]);
 
   if (isPublicRoute) {
     return <>{children}</>;

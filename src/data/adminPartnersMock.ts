@@ -2,9 +2,12 @@ import { canAccess } from '@/lib/adminAuth';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
 import type { AdminProfile } from '@/types/adminAuth';
 import type {
+  PartnerActionPayload,
+  PartnerApiKeyRotateResult,
   PartnerDetail,
   PartnerListItem,
   PartnerStatus,
+  PartnerTransactionItem,
   PartnersListData,
   PartnersListParams,
   PartnersQuickActions,
@@ -165,12 +168,14 @@ const PARTNER_DETAIL_EXTRAS: Record<
     | 'rejectionReason'
     | 'transactionTotal'
     | 'transactionCount'
+    | 'ninNumber'
     | 'apiKeys'
   >
 > = {
   'demo-partner-001': {
     agreedToTerms: true,
     notifyDiscoOutages: true,
+    ninNumber: '12345678901',
     approvedAt: daysAgo(38),
     transactionTotal: 1284500,
     transactionCount: 86,
@@ -196,6 +201,7 @@ const PARTNER_DETAIL_EXTRAS: Record<
   'demo-partner-002': {
     agreedToTerms: true,
     notifyDiscoOutages: false,
+    ninNumber: '22345678901',
     approvedAt: daysAgo(20),
     transactionTotal: 312000,
     transactionCount: 24,
@@ -213,6 +219,7 @@ const PARTNER_DETAIL_EXTRAS: Record<
   'demo-partner-003': {
     agreedToTerms: true,
     notifyDiscoOutages: true,
+    ninNumber: '32345678901',
     transactionTotal: 0,
     transactionCount: 0,
     apiKeys: [],
@@ -220,6 +227,7 @@ const PARTNER_DETAIL_EXTRAS: Record<
   'demo-partner-004': {
     agreedToTerms: true,
     notifyDiscoOutages: false,
+    ninNumber: '42345678901',
     transactionTotal: 0,
     transactionCount: 0,
     apiKeys: [],
@@ -227,6 +235,7 @@ const PARTNER_DETAIL_EXTRAS: Record<
   'demo-partner-005': {
     agreedToTerms: true,
     notifyDiscoOutages: true,
+    ninNumber: '52345678901',
     approvedAt: daysAgo(80),
     transactionTotal: 54000,
     transactionCount: 11,
@@ -244,6 +253,7 @@ const PARTNER_DETAIL_EXTRAS: Record<
   'demo-partner-006': {
     agreedToTerms: true,
     notifyDiscoOutages: false,
+    ninNumber: '62345678901',
     approvedAt: daysAgo(110),
     transactionTotal: 22000,
     transactionCount: 7,
@@ -252,6 +262,7 @@ const PARTNER_DETAIL_EXTRAS: Record<
   'demo-partner-007': {
     agreedToTerms: true,
     notifyDiscoOutages: false,
+    ninNumber: '72345678901',
     rejectedAt: daysAgo(13),
     rejectionReason: 'Incomplete CAC documents',
     transactionTotal: 0,
@@ -374,6 +385,7 @@ export function getMockPartnerDetail(
   const extras = PARTNER_DETAIL_EXTRAS[partnerId] ?? {
     agreedToTerms: true,
     notifyDiscoOutages: false,
+    ninNumber: null,
     transactionTotal: 0,
     transactionCount: 0,
     apiKeys: [],
@@ -382,8 +394,196 @@ export function getMockPartnerDetail(
   return {
     ...partner,
     ...extras,
+    apiKeys: extras.apiKeys.map((key) => ({ ...key })),
     notifyLowBalance: true,
     notifyNewsUpdates: true,
     quickActions: getPartnersQuickActions(admin),
+  };
+}
+
+function requireMockPartner(partnerId: string): PartnerListItem {
+  const partner = DEMO_PARTNERS.find((item) => item.id === partnerId);
+  if (!partner) {
+    throw new Error('Partner not found');
+  }
+  return partner;
+}
+
+function extrasFor(partnerId: string) {
+  if (!PARTNER_DETAIL_EXTRAS[partnerId]) {
+    PARTNER_DETAIL_EXTRAS[partnerId] = {
+      agreedToTerms: true,
+      notifyDiscoOutages: false,
+      ninNumber: null,
+      transactionTotal: 0,
+      transactionCount: 0,
+      apiKeys: [],
+    };
+  }
+  return PARTNER_DETAIL_EXTRAS[partnerId];
+}
+
+function requireMockPartnerDetail(partnerId: string): PartnerDetail {
+  const detail = getMockPartnerDetail(partnerId);
+  if (!detail) {
+    throw new Error('Partner not found');
+  }
+  return detail;
+}
+
+export function mockApprovePartner(payload: PartnerActionPayload): PartnerDetail {
+  const partner = requireMockPartner(payload.partnerId);
+  const extras = extrasFor(payload.partnerId);
+  partner.status = 'active';
+  partner.canAccessDashboard = true;
+  extras.approvedAt = new Date().toISOString();
+  extras.rejectedAt = null;
+  extras.rejectionReason = null;
+  if (extras.apiKeys.length === 0) {
+    extras.apiKeys = [
+      {
+        id: `${partner.id}-live`,
+        keyType: 'live',
+        label: 'bp_live_****demo',
+        isActive: true,
+        createdAt: extras.approvedAt,
+      },
+      {
+        id: `${partner.id}-test`,
+        keyType: 'test',
+        label: 'bp_test_****demo',
+        isActive: true,
+        createdAt: extras.approvedAt,
+      },
+    ];
+  }
+  return requireMockPartnerDetail(payload.partnerId);
+}
+
+export function mockRejectPartner(payload: PartnerActionPayload): PartnerDetail {
+  const partner = requireMockPartner(payload.partnerId);
+  const extras = extrasFor(payload.partnerId);
+  partner.status = 'rejected';
+  partner.canAccessDashboard = false;
+  extras.rejectedAt = new Date().toISOString();
+  extras.rejectionReason = payload.reason || 'Application rejected';
+  return requireMockPartnerDetail(payload.partnerId);
+}
+
+export function mockReopenPartnerForReview(payload: PartnerActionPayload): PartnerDetail {
+  const partner = requireMockPartner(payload.partnerId);
+  const extras = extrasFor(payload.partnerId);
+  partner.status = 'pending_review';
+  partner.canAccessDashboard = false;
+  extras.rejectedAt = null;
+  extras.rejectionReason = null;
+  return requireMockPartnerDetail(payload.partnerId);
+}
+
+export function mockBlockPartner(payload: PartnerActionPayload): PartnerDetail {
+  const partner = requireMockPartner(payload.partnerId);
+  partner.status = 'blocked';
+  partner.canAccessDashboard = false;
+  return requireMockPartnerDetail(payload.partnerId);
+}
+
+export function mockUnblockPartner(partnerId: string): PartnerDetail {
+  const partner = requireMockPartner(partnerId);
+  partner.status = 'active';
+  partner.canAccessDashboard = true;
+  return requireMockPartnerDetail(partnerId);
+}
+
+export function mockDeactivatePartner(payload: PartnerActionPayload): PartnerDetail {
+  const partner = requireMockPartner(payload.partnerId);
+  partner.status = 'deactivated';
+  partner.canAccessDashboard = false;
+  return requireMockPartnerDetail(payload.partnerId);
+}
+
+export function mockUnblockPartnerRefunds(partnerId: string): PartnerDetail {
+  const partner = requireMockPartner(partnerId);
+  partner.refundsBlocked = false;
+  partner.refundsBlockedReason = null;
+  partner.refundsUnblockedAt = new Date().toISOString();
+  return requireMockPartnerDetail(partnerId);
+}
+
+export function getMockPartnerTransactions(
+  partnerId: string,
+  params?: { page?: number; status?: string; serviceType?: string }
+): {
+  items: PartnerTransactionItem[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+} {
+  const detail = requireMockPartnerDetail(partnerId);
+  const count = Math.min(detail.transactionCount ?? 0, 8);
+  const services = ['electricity', 'airtime', 'data', 'cable'];
+  let items: PartnerTransactionItem[] = Array.from({ length: count }, (_, index) => ({
+    id: `${partnerId}-txn-${index + 1}`,
+    reference: `PTRX-DEMO-${index + 1}`,
+    order_id: `PORD-DEMO-${index + 1}`,
+    service_type: services[index % services.length],
+    amount: 1500 + index * 750,
+    service_charge: 50,
+    status: index % 5 === 0 ? 'pending' : 'completed',
+    payment_method: 'wallet',
+    created_at: hoursAgo(index + 2),
+    completed_at: index % 5 === 0 ? null : hoursAgo(index + 1),
+    metadata: { partner_api_mode: 'live', simulated: true },
+  }));
+
+  if (params?.status) {
+    items = items.filter((item) => item.status === params.status);
+  }
+  if (params?.serviceType) {
+    items = items.filter((item) => item.service_type === params.serviceType);
+  }
+
+  const page = params?.page ?? 1;
+  const limit = 20;
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total: items.length,
+      totalPages: 1,
+    },
+  };
+}
+
+export function mockRotatePartnerApiKey(
+  partnerId: string,
+  keyType: 'test' | 'live'
+): PartnerApiKeyRotateResult {
+  requireMockPartner(partnerId);
+  const extras = extrasFor(partnerId);
+  const rotatedAt = new Date().toISOString();
+  const suffix = Math.random().toString(36).slice(2, 6);
+  const prefix = keyType === 'live' ? 'bp_live' : 'bp_test';
+  const apiKey = `${prefix}_demo_${suffix}${Date.now().toString(36)}`;
+  const maskedLabel = `${prefix}_****${suffix}`;
+  const existing = extras.apiKeys.find((key) => key.keyType === keyType);
+  if (existing) {
+    existing.label = maskedLabel;
+    existing.isActive = true;
+    existing.lastUsedAt = null;
+  } else {
+    extras.apiKeys.push({
+      id: `${partnerId}-${keyType}`,
+      keyType,
+      label: maskedLabel,
+      isActive: true,
+      createdAt: rotatedAt,
+    });
+  }
+
+  return {
+    keyType,
+    apiKey,
+    label: apiKey,
+    maskedLabel,
+    rotatedAt,
   };
 }
