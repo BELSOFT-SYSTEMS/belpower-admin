@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { FaBuilding, FaSearch, FaCheckCircle, FaBan, FaMinusCircle } from 'react-icons/fa';
 import { Loader2 } from 'lucide-react';
 import '@/styles/adminUsers.css';
@@ -14,6 +15,8 @@ import { formatAdminDateTime } from '@/utils/formatAdminDate';
 import { formatPrice } from '@/utils/FormatPrice';
 import { getAvatarBackground, getInitialsFromDisplayName } from '@/utils/userAvatar';
 import { useAdminAnalytics } from '@/context/AdminAnalyticsContext';
+import { useAdminAuth } from '@/context/AdminAuthContext';
+import { AdminCriticalAlert } from '@/components/admin/ui/AdminCriticalAlert';
 
 function businessStatusPill(status: string) {
   if (status === 'active') return 'pill pill_active';
@@ -23,8 +26,11 @@ function businessStatusPill(status: string) {
 
 export default function BusinessesPage() {
   const { refreshKey } = useAdminAnalytics();
+  const { canAccess } = useAdminAuth();
+  const searchParams = useSearchParams();
+  const statusParam = searchParams.get('status');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('__all__');
+  const [statusFilter, setStatusFilter] = useState(statusParam || '__all__');
   const [page, setPage] = useState(1);
   const [businesses, setBusinesses] = useState<BusinessListItem[]>([]);
   const [stats, setStats] = useState<BusinessesPageStats | null>(null);
@@ -39,12 +45,20 @@ export default function BusinessesPage() {
   }, [searchTerm]);
 
   useEffect(() => {
+    if (statusParam) setStatusFilter(statusParam);
+  }, [statusParam]);
+
+  useEffect(() => {
     setPage(1);
   }, [debouncedSearch, statusFilter]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (!canAccess('businesses.list')) {
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
       setError(null);
       try {
@@ -69,7 +83,17 @@ export default function BusinessesPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, debouncedSearch, statusFilter, refreshKey]);
+  }, [page, debouncedSearch, statusFilter, refreshKey, canAccess]);
+
+  if (!canAccess('businesses.list')) {
+    return (
+      <AdminCriticalAlert
+        title="Access denied"
+        message="You do not have permission to view businesses."
+        severity="danger"
+      />
+    );
+  }
 
   const totalPages = pagination.totalPages || 1;
 

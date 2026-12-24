@@ -32,6 +32,10 @@ export function buildDashboardOverviewQuery(params: DashboardOverviewParams): UR
     query.set('userId', params.userId.trim());
   }
 
+  if (params.audiences?.length) {
+    query.set('audiences', params.audiences.join(','));
+  }
+
   return query;
 }
 
@@ -89,16 +93,24 @@ export function mapRevenueChartPoints(
     label: monthLabel(point.month),
     period: point.month,
     value: point.amount,
+    users: point.users,
+    partners: point.partners,
+    business: point.business,
   }));
 }
 
 export function mapCountChartPoints(
-  series: { month: string; count: number }[] | undefined
+  series:
+    | { month: string; count: number; users?: number; partners?: number; business?: number }[]
+    | undefined
 ): DashboardChartPoint[] {
   return (series ?? []).map((point) => ({
     label: monthLabel(point.month),
     period: point.month,
     value: point.count,
+    users: point.users,
+    partners: point.partners,
+    business: point.business,
   }));
 }
 

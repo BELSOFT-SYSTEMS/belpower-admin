@@ -118,7 +118,7 @@ export default function ServiceAvailabilityPage() {
         <div>
           <h1>Service Availability</h1>
           <p className="page_subtitle">
-            Live BelPower network and provider reliability for electricity, data, cable TV, airtime, and betting.
+            Live BelPower network and provider reliability for electricity, data, cable TV, and airtime.
           </p>
         </div>
         <div className="service_page_actions">

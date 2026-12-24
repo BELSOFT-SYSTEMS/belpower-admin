@@ -14,7 +14,16 @@ export type NotificationAudience =
   | 'dormant_users'
   | 'single_user';
 
+export type PartnerNotificationAudience =
+  | 'all_partners'
+  | 'selected_partners'
+  | 'single_partner';
+
+export type NotificationRecipientType = 'users' | 'partners';
+
 export type NotificationChannel = 'push' | 'email';
+
+export type NotificationHistoryChannel = 'push' | 'email' | 'in_app';
 
 export type NotificationTemplate = {
   id: string;
@@ -31,6 +40,8 @@ export type SentNotification = {
   kind: NotificationKind;
   audience_label: string;
   recipient_count: number;
+  recipient_type: NotificationRecipientType;
+  channels: NotificationHistoryChannel[];
   sent_at: string;
   sent_by: string;
 };
@@ -57,4 +68,16 @@ export type SendNotificationPayload = {
   discos?: string[];
   providers?: string[];
   user_id?: string;
+};
+
+export type SendPartnerNotificationPayload = {
+  audience: PartnerNotificationAudience;
+  title: string;
+  message: string;
+  partner_id?: string;
+  partner_ids?: string[];
+  send_in_app: boolean;
+  send_push: boolean;
+  send_email: boolean;
+  action_url?: string;
 };

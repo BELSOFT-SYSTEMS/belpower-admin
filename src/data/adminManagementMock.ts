@@ -28,6 +28,7 @@ const INITIAL_ADMINS: AdminAccount[] = [
     last_login: 'Today, 9:14 AM',
     created_by: 'System',
     email_verified: true,
+    two_factor_enabled: true,
     all_access: true,
   },
   {
@@ -42,6 +43,7 @@ const INITIAL_ADMINS: AdminAccount[] = [
     last_login: 'Today, 8:02 AM',
     created_by: 'James Okafor',
     email_verified: true,
+    two_factor_enabled: true,
     permissions: permissionsForRole('admin'),
   },
   {
@@ -56,6 +58,7 @@ const INITIAL_ADMINS: AdminAccount[] = [
     last_login: 'Yesterday, 6:45 PM',
     created_by: 'Sarah Mendes',
     email_verified: true,
+    two_factor_enabled: false,
     permissions: permissionsForRole('support'),
   },
   {
@@ -70,6 +73,7 @@ const INITIAL_ADMINS: AdminAccount[] = [
     last_login: 'May 28, 2025',
     created_by: 'James Okafor',
     email_verified: true,
+    two_factor_enabled: false,
     permissions: permissionsForRole('finance'),
   },
   {
@@ -84,6 +88,7 @@ const INITIAL_ADMINS: AdminAccount[] = [
     last_login: 'Jun 1, 2026, 11:30 AM',
     created_by: 'Sarah Mendes',
     email_verified: true,
+    two_factor_enabled: false,
     permissions: permissionsForRole('content_manager'),
   },
 ];
@@ -329,6 +334,7 @@ export function createAdmin(
     last_login: 'Never',
     created_by: actorName,
     email_verified: false,
+    two_factor_enabled: false,
     all_access: values.role === 'super_admin',
     permissions: permissionsForRole(values.role),
   };

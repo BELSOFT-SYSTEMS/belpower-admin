@@ -6,6 +6,121 @@
   margin-bottom: 1rem;
 }
 
+.partners_page .stats_card_button {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.partners_page .stats_card_active {
+  box-shadow: 0 0 0 2px #0064ff;
+}
+
+.partners_page .stats_card_pending {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.partners_pending_banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #fcd34d;
+  border-radius: 0.625rem;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.partners_pending_banner svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.partners_pending_banner strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.875rem;
+}
+
+.partners_pending_banner p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.partners_pending_banner_btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid #d97706;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #92400e;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.partner_deposit_submitted_block {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.625rem;
+  background: #fff;
+}
+
+.partner_deposit_submitted_label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.partner_deposit_submitted_value {
+  margin: 0.2rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #111827;
+  word-break: break-all;
+}
+
+.partner_deposit_proof_thumb {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #f3f4f6;
+  cursor: pointer;
+}
+
+.partner_deposit_proof_thumb img {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  object-fit: cover;
+}
+
+.partner_deposit_approve_modal_preview {
+  position: relative;
+  width: 100%;
+  height: 16rem;
+  margin-top: 0.75rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #f3f4f6;
+}
+
 .partners_page .partner_list_meta_values {
   display: flex;
   flex-direction: column;
@@ -343,4 +458,68 @@
 
 .partner_details_page .user_txn_tab_panel .tab_hint {
   margin-bottom: 1rem;
+}
+
+.partners_page .partners_deposit_queue {
+  margin-bottom: 2rem;
+}
+
+.partner_deposit_status_filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.partner_deposit_status_filter {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+  border-radius: 9999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.partner_deposit_status_filter.is_active {
+  border-color: #0064ff;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.partner_deposit_pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.partner_deposit_pagination span {
+  font-size: 0.8125rem;
+  color: #6b7280;
+}
+
+.partner_portal_mode_toggle {
+  display: inline-flex;
+  margin-bottom: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #fff;
+}
+
+.partner_portal_mode_toggle button {
+  border: 0;
+  background: transparent;
+  color: #4b5563;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.partner_portal_mode_toggle button.is_active {
+  background: #0064ff;
+  color: #fff;
 }

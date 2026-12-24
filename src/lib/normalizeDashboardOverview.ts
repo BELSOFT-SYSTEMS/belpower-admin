@@ -1,10 +1,14 @@
 import type {
+  DashboardBusinessesOps,
   DashboardCharts,
   DashboardFilters,
   DashboardFraudEvent,
   DashboardFraudSummary,
   DashboardNewUser,
   DashboardOverview,
+  DashboardPartnerPendingReview,
+  DashboardPartnersOps,
+  DashboardRecentBusiness,
   DashboardRecentTransaction,
   DashboardStats,
 } from '@/types/adminDashboard';
@@ -90,18 +94,35 @@ function normalizeCharts(raw: RawRecord | undefined): DashboardCharts {
     {}) as RawRecord;
   const revenueSeries = (pick<unknown[]>(revenueRaw, 'series', 'series') ?? []) as RawRecord[];
 
+  const mapSplit = (point: RawRecord) => ({
+    users: pickNumber(point, 'users', 'users'),
+    partners: pickNumber(point, 'partners', 'partners'),
+    business: pickNumber(point, 'business', 'business'),
+  });
+
   const mapCountSeries = (key: string, snake: string) =>
     ((pick<unknown[]>(source, key, snake) ?? []) as RawRecord[]).map((point) => ({
       month: String(pick(point, 'month', 'month') ?? ''),
       count: pickNumber(point, 'count', 'count'),
+      ...mapSplit(point),
     }));
 
+  const selected = (pick<unknown[]>(source, 'selectedAudiences', 'selected_audiences') ??
+    []) as unknown[];
+
   return {
+    splitByAudience: pickBool(source, 'splitByAudience', 'split_by_audience'),
+    selectedAudiences: selected.filter(
+      (value): value is 'users' | 'partners' | 'business' =>
+        value === 'users' || value === 'partners' || value === 'business'
+    ),
+    growthLabel: String(pick(source, 'growthLabel', 'growth_label') ?? 'User growth'),
     revenueOverview: {
       visible: pickBool(revenueRaw, 'visible', 'visible'),
       series: revenueSeries.map((point) => ({
         month: String(pick(point, 'month', 'month') ?? ''),
         amount: pickNumber(point, 'amount', 'amount'),
+        ...mapSplit(point),
       })),
     },
     transactionVolume: mapCountSeries('transactionVolume', 'transaction_volume'),
@@ -158,6 +179,70 @@ function normalizeFilters(raw: RawRecord | undefined): DashboardFilters {
     ),
     canViewDeletedUsers: pickBool(source, 'canViewDeletedUsers', 'can_view_deleted_users'),
     appliedUserId: pickString(source, 'appliedUserId', 'applied_user_id'),
+    audiences: ((pick<unknown[]>(source, 'audiences', 'audiences') ?? []) as unknown[]).filter(
+      (value): value is 'users' | 'partners' | 'business' =>
+        value === 'users' || value === 'partners' || value === 'business'
+    ),
+    growthLabel: String(pick(source, 'growthLabel', 'growth_label') ?? 'User growth'),
+  };
+}
+
+function normalizePartnerPendingReview(raw: RawRecord): DashboardPartnerPendingReview {
+  return {
+    id: String(pick(raw, 'id', 'id') ?? ''),
+    displayName: String(pick(raw, 'displayName', 'display_name') ?? ''),
+    email: String(pick(raw, 'email', 'email') ?? ''),
+    status: String(pick(raw, 'status', 'status') ?? ''),
+    createdAt: String(pick(raw, 'createdAt', 'created_at') ?? ''),
+  };
+}
+
+function normalizePartnersOps(raw: RawRecord | undefined): DashboardPartnersOps {
+  const source = (raw ?? {}) as RawRecord;
+  const recent = (pick<unknown[]>(source, 'recentPendingReviews', 'recent_pending_reviews') ??
+    []) as RawRecord[];
+  const pendingDepositsRaw = pick<number | null>(source, 'pendingDeposits', 'pending_deposits');
+
+  return {
+    visible: pickBool(source, 'visible', 'visible'),
+    pendingReviews: pickNumber(source, 'pendingReviews', 'pending_reviews'),
+    activePartners: pickNumber(source, 'activePartners', 'active_partners'),
+    pendingDeposits:
+      pendingDepositsRaw === undefined || pendingDepositsRaw === null
+        ? null
+        : pickNumber(source, 'pendingDeposits', 'pending_deposits'),
+    lowBalanceCount: pickNumber(source, 'lowBalanceCount', 'low_balance_count'),
+    criticalLowBalanceCount: pickNumber(
+      source,
+      'criticalLowBalanceCount',
+      'critical_low_balance_count'
+    ),
+    recentPendingReviews: recent.map(normalizePartnerPendingReview),
+  };
+}
+
+function normalizeRecentBusiness(raw: RawRecord): DashboardRecentBusiness {
+  return {
+    id: String(pick(raw, 'id', 'id') ?? ''),
+    businessId: String(pick(raw, 'businessId', 'business_id') ?? ''),
+    businessName: String(pick(raw, 'businessName', 'business_name') ?? ''),
+    email: String(pick(raw, 'email', 'email') ?? ''),
+    status: String(pick(raw, 'status', 'status') ?? ''),
+    createdAt: pickString(raw, 'createdAt', 'created_at'),
+  };
+}
+
+function normalizeBusinessesOps(raw: RawRecord | undefined): DashboardBusinessesOps {
+  const source = (raw ?? {}) as RawRecord;
+  const recent = (pick<unknown[]>(source, 'recent', 'recent') ?? []) as RawRecord[];
+
+  return {
+    visible: pickBool(source, 'visible', 'visible'),
+    total: pickNumber(source, 'total', 'total'),
+    active: pickNumber(source, 'active', 'active'),
+    suspended: pickNumber(source, 'suspended', 'suspended'),
+    inactive: pickNumber(source, 'inactive', 'inactive'),
+    recent: recent.map(normalizeRecentBusiness),
   };
 }
 
@@ -174,6 +259,10 @@ export function normalizeDashboardOverview(raw: RawRecord): DashboardOverview {
     filters: normalizeFilters(pick<RawRecord>(raw, 'filters', 'filters')),
     fraudSummary: normalizeFraudSummary(
       pick<RawRecord>(raw, 'fraudSummary', 'fraud_summary')
+    ),
+    partnersOps: normalizePartnersOps(pick<RawRecord>(raw, 'partnersOps', 'partners_ops')),
+    businessesOps: normalizeBusinessesOps(
+      pick<RawRecord>(raw, 'businessesOps', 'businesses_ops')
     ),
     generatedAt: String(pick(raw, 'generatedAt', 'generated_at') ?? ''),
   };

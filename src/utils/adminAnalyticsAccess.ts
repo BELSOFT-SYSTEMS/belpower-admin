@@ -5,8 +5,7 @@ import type { AdminProfile } from '@/types/adminAuth';
 export function canAccessAnalyticsReports(
   admin: AdminProfile | null | undefined
 ): boolean {
-  if (getAdminDemoMode()) return true;
-  if (!admin) return false;
+  if (!admin) return getAdminDemoMode();
   if (admin.allAccess || admin.role === 'super_admin') return true;
   return admin.role === 'finance';
 }

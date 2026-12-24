@@ -47,6 +47,15 @@ export function normalizePartnerDetail(raw: RawRecord): PartnerDetail {
     walletBalance: pickNumber(raw, 'walletBalance', 'wallet_balance'),
     utilityWalletBalance: pickNumber(raw, 'utilityWalletBalance', 'utility_wallet_balance'),
     bettingWalletBalance: pickNumber(raw, 'bettingWalletBalance', 'betting_wallet_balance'),
+    bettingCommissionBalance: (() => {
+      const direct = pickNumber(raw, 'bettingCommissionBalance', 'betting_commission_balance', NaN);
+      if (Number.isFinite(direct)) return direct;
+      const nested = pick<Record<string, unknown>>(raw, 'bettingWallet', 'betting_wallet');
+      if (nested && typeof nested === 'object') {
+        return pickNumber(nested, 'commission', 'commission_balance');
+      }
+      return 0;
+    })(),
     bettingWalletInUse:
       typeof pick(raw, 'bettingWalletInUse', 'betting_wallet_in_use') === 'boolean'
         ? Boolean(pick(raw, 'bettingWalletInUse', 'betting_wallet_in_use'))
@@ -74,6 +83,7 @@ export function normalizePartnerDetail(raw: RawRecord): PartnerDetail {
     rejectedAt: pickString(raw, 'rejectedAt', 'rejected_at'),
     rejectionReason: pickString(raw, 'rejectionReason', 'rejection_reason'),
     transactionTotal: pickNumber(raw, 'transactionTotal', 'transaction_total'),
+    transactionCount: pickNumber(raw, 'transactionCount', 'transaction_count'),
     apiKeys:
       (pick(raw, 'apiKeys', 'api_keys') as PartnerDetail['apiKeys']) ?? [],
     quickActions,

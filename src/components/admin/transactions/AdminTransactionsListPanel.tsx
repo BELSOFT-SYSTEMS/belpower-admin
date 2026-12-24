@@ -12,6 +12,7 @@ type AdminTransactionsListPanelProps = {
   userId?: string;
   partnerId?: string;
   businessId?: string;
+  portalMode?: 'live' | 'sandbox' | 'all';
   showUser?: boolean;
   enabled?: boolean;
   listTitle?: string;
@@ -27,6 +28,7 @@ export function AdminTransactionsListPanel({
   userId,
   partnerId,
   businessId,
+  portalMode,
   showUser = true,
   enabled = true,
   listTitle = 'All transactions',
@@ -61,6 +63,7 @@ export function AdminTransactionsListPanel({
     userId,
     partnerId,
     businessId,
+    portalMode,
     enabled,
   });
 
@@ -69,7 +72,7 @@ export function AdminTransactionsListPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, categoryFilter, statusFilter, userId, partnerId, businessId]);
+  }, [searchTerm, categoryFilter, statusFilter, userId, partnerId, businessId, portalMode]);
 
   useEffect(() => {
     if (!enabled || !onPaginationTotalChange) return;

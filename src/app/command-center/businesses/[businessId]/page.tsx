@@ -16,11 +16,14 @@ import { toast } from 'sonner';
 import '@/styles/adminUserDetails.css';
 import '@/styles/adminTransactions.css';
 import '@/styles/adminPartners.css';
+import '@/styles/adminBusinesses.css';
 import '@/styles/adminShared.css';
 import { AdminTabs } from '@/components/admin/ui/AdminTabs';
 import { AdminBackButton } from '@/components/admin/ui/AdminBackButton';
 import { AdminCopyableValue } from '@/components/admin/ui/AdminCopyableValue';
 import { AdminTransactionsListPanel } from '@/components/admin/transactions/AdminTransactionsListPanel';
+import { BusinessWalletsPanel } from '@/components/admin/businesses/BusinessWalletsPanel';
+import { AdminCriticalAlert } from '@/components/admin/ui/AdminCriticalAlert';
 import {
   BusinessQuickActionModal,
   type BusinessQuickActionType,
@@ -59,8 +62,9 @@ function canManageBusinesses(admin: { allAccess?: boolean; role?: string } | nul
 export default function BusinessDetailPage() {
   const params = useParams();
   const businessId = String(params?.businessId || '');
-  const { admin } = useAdminAuth();
+  const { admin, canAccess } = useAdminAuth();
   const canManage = canManageBusinesses(admin);
+  const canView = canAccess('businesses.detail') || canAccess('businesses.list');
 
   const [tab, setTab] = useState<TabId>('overview');
   const [business, setBusiness] = useState<BusinessDetail | null>(null);
@@ -76,7 +80,7 @@ export default function BusinessDetailPage() {
   }, [businessId]);
 
   useEffect(() => {
-    if (!businessId) return;
+    if (!businessId || !canView) return;
     let cancelled = false;
     (async () => {
       setIsLoading(true);
@@ -96,7 +100,7 @@ export default function BusinessDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [businessId]);
+  }, [businessId, canView]);
 
   const handleConfirmAction = async (payload: { reason?: string }) => {
     if (!business || !pendingAction) return;
@@ -134,6 +138,18 @@ export default function BusinessDetailPage() {
     ],
     [transactionsTabCount]
   );
+
+  if (!canView) {
+    return (
+      <div className="user_details_page partner_details_page">
+        <AdminCriticalAlert
+          title="Access denied"
+          message="You do not have permission to view this business."
+          severity="danger"
+        />
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -276,19 +292,11 @@ export default function BusinessDetailPage() {
               </div>
             </section>
 
+            <BusinessWalletsPanel business={business} />
+
             <section className="detail_panel overview_account_panel">
-              <h2 className="overview_section_title">Wallet</h2>
+              <h2 className="overview_section_title">Spend</h2>
               <div className="overview_fields_grid">
-                <div className="overview_field">
-                  <span className="overview_label">Company balance</span>
-                  <span className="overview_value overview_value_emphasis">
-                    {formatPrice(business.companyWallet?.availableBalance ?? 0)}
-                  </span>
-                </div>
-                <div className="overview_field">
-                  <span className="overview_label">Wallet status</span>
-                  <span className="overview_value">{business.companyWallet?.status || '—'}</span>
-                </div>
                 <div className="overview_field">
                   <span className="overview_label">Completed debit volume</span>
                   <span className="overview_value overview_value_emphasis">

@@ -2,7 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { FaHome, FaUsers, FaClipboardList, FaClock, FaExpand, FaShieldAlt } from 'react-icons/fa';
+import {
+  FaHome,
+  FaUsers,
+  FaClipboardList,
+  FaClock,
+  FaExpand,
+  FaShieldAlt,
+  FaHandshake,
+  FaBuilding,
+  FaWallet,
+} from 'react-icons/fa';
 import { AdminDemoToggle } from '@/components/admin/ui/AdminDemoToggle';
 import { useIsAdminDemoMode } from '@/context/AdminDemoContext';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
@@ -38,6 +48,13 @@ import {
 } from 'recharts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildDashboardReturn, withAdminReturn } from '@/utils/adminReturnNavigation';
+import {
+  HOME_AUDIENCE_OPTIONS,
+  readStoredHomeAudiences,
+  resolveHomeAudiences,
+  writeStoredHomeAudiences,
+  type HomeAudience,
+} from '@/utils/adminHomeAudience';
 
 type StatCard = {
   key: string;
@@ -54,10 +71,64 @@ function DashboardHome() {
   const userIdFilter = searchParams.get('userId') ?? undefined;
   const { displayName, admin, canAccess } = useAdminAuth();
   const canViewFraud = canAccess('fraud.view');
-  const { data, isLoading, error, refresh } = useDashboardOverview({ userId: userIdFilter });
+  const canViewUsers = canAccess('users.list');
+  const canViewPartners = canAccess('partners.list');
+  const canViewBusinesses = canAccess('businesses.list');
   const [expandedChart, setExpandedChart] = useState<string | null>(null);
   const demoMode = useIsAdminDemoMode();
   const skipPathRefreshRef = useRef(true);
+  const allowedAudiences = useMemo<HomeAudience[]>(() => {
+    const next: HomeAudience[] = [];
+    if (canViewUsers) next.push('users');
+    if (canViewPartners) next.push('partners');
+    if (canViewBusinesses) next.push('business');
+    return next;
+  }, [canViewUsers, canViewPartners, canViewBusinesses]);
+  const [audiences, setAudiences] = useState<HomeAudience[]>(() =>
+    resolveHomeAudiences([], allowedAudiences)
+  );
+  const { data, isLoading, error, refresh } = useDashboardOverview({
+    userId: userIdFilter,
+    audiences,
+  });
+
+  useEffect(() => {
+    setAudiences(resolveHomeAudiences(readStoredHomeAudiences(), allowedAudiences));
+  }, [allowedAudiences]);
+
+  const showUsers = audiences.includes('users');
+  const showPartners = audiences.includes('partners') && Boolean(data?.partnersOps?.visible);
+  const showBusinesses = audiences.includes('business') && Boolean(data?.businessesOps?.visible);
+  const splitCharts = audiences.length > 1;
+  const growthLabel =
+    data?.charts?.growthLabel ||
+    data?.filters?.growthLabel ||
+    (audiences.length === 1
+      ? audiences[0] === 'partners'
+        ? 'Partner growth'
+        : audiences[0] === 'business'
+          ? 'Business growth'
+          : 'User growth'
+      : 'Audience growth');
+  const activeLabel =
+    audiences.length === 1
+      ? audiences[0] === 'partners'
+        ? 'Active Partners'
+        : audiences[0] === 'business'
+          ? 'Active Businesses'
+          : 'Active Users'
+      : 'Active accounts';
+
+  const toggleAudience = (audience: HomeAudience) => {
+    setAudiences((current) => {
+      const selected = current.includes(audience)
+        ? current.filter((item) => item !== audience)
+        : [...current, audience];
+      const next = selected.length > 0 ? selected : current;
+      writeStoredHomeAudiences(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (getAdminDemoMode()) return;
@@ -84,6 +155,9 @@ function DashboardHome() {
       mapRevenueChartPoints(data?.charts).map((point) => ({
         month: point.label,
         revenue: point.value,
+        users: point.users ?? 0,
+        partners: point.partners ?? 0,
+        business: point.business ?? 0,
       })),
     [data?.charts]
   );
@@ -92,9 +166,12 @@ function DashboardHome() {
     () =>
       mapCountChartPoints(data?.charts?.userGrowth).map((point) => ({
         month: point.label,
-        users: point.value,
+        users: splitCharts ? point.users ?? 0 : point.value,
+        partners: point.partners ?? 0,
+        business: point.business ?? 0,
+        total: point.value,
       })),
-    [data?.charts?.userGrowth]
+    [data?.charts?.userGrowth, splitCharts]
   );
 
   const transactionVolumeData = useMemo(
@@ -102,6 +179,9 @@ function DashboardHome() {
       mapCountChartPoints(data?.charts?.transactionVolume).map((point) => ({
         month: point.label,
         volume: point.value,
+        users: point.users ?? 0,
+        partners: point.partners ?? 0,
+        business: point.business ?? 0,
       })),
     [data?.charts?.transactionVolume]
   );
@@ -118,7 +198,7 @@ function DashboardHome() {
         label: 'Total Payments',
         value: formatPrice(data.stats.totalPayments.amount),
         border: 'border-green-200',
-        href: '/command-center/wallet',
+        href: showUsers ? '/command-center/wallet' : '/command-center/transactions',
       });
     }
 
@@ -134,10 +214,15 @@ function DashboardHome() {
       {
         key: 'activeUsers',
         icon: <FaUsers className="text-purple-500 text-2xl" />,
-        label: 'Active Users',
+        label: activeLabel,
         value: data.stats.activeUsers.toLocaleString(),
         border: 'border-purple-200',
-        href: '/command-center/users',
+        href:
+          audiences.length === 1 && audiences[0] === 'partners'
+            ? '/command-center/partners'
+            : audiences.length === 1 && audiences[0] === 'business'
+              ? '/command-center/businesses'
+              : '/command-center/users',
       },
       {
         key: 'pendingTransactions',
@@ -149,19 +234,94 @@ function DashboardHome() {
       }
     );
 
-    if (canViewFraud && data.fraudSummary?.visible) {
-      cards.push({
-        key: 'fraudAlerts',
-        icon: <FaShieldAlt className="text-red-500 text-2xl" />,
-        label: 'Fraud Alerts',
-        value: (data.fraudSummary.openCount ?? 0).toLocaleString(),
-        border: 'border-red-200',
-        href: '/command-center/security/fraud-events',
-      });
+    if (showUsers) {
+      if (canViewFraud && data.fraudSummary?.visible) {
+        cards.push({
+          key: 'fraudAlerts',
+          icon: <FaShieldAlt className="text-red-500 text-2xl" />,
+          label: 'Fraud Alerts',
+          value: (data.fraudSummary.openCount ?? 0).toLocaleString(),
+          border: 'border-red-200',
+          href: '/command-center/security/fraud-events',
+        });
+      }
+    }
+
+    if (showPartners && data.partnersOps) {
+      cards.push(
+        {
+          key: 'pendingPartnerReviews',
+          icon: <FaHandshake className="text-orange-500 text-2xl" />,
+          label: 'Pending partner reviews',
+          value: (data.partnersOps.pendingReviews ?? 0).toLocaleString(),
+          border: 'border-orange-200',
+          href: '/command-center/partners?status=pending_review',
+        },
+        {
+          key: 'lowPartnerBalances',
+          icon: <FaWallet className="text-amber-500 text-2xl" />,
+          label: 'Low partner balances',
+          value: (data.partnersOps.lowBalanceCount ?? 0).toLocaleString(),
+          border: 'border-amber-200',
+          href: '/command-center/partners',
+        }
+      );
+
+      if (data.partnersOps.pendingDeposits != null) {
+        cards.push({
+          key: 'pendingPartnerDeposits',
+          icon: <FaWallet className="text-emerald-500 text-2xl" />,
+          label: 'Pending partner deposits',
+          value: data.partnersOps.pendingDeposits.toLocaleString(),
+          border: 'border-emerald-200',
+          href: '/command-center/partners',
+        });
+      }
+    }
+
+    if (showBusinesses && data.businessesOps) {
+      cards.push(
+        {
+          key: 'totalBusinesses',
+          icon: <FaBuilding className="text-indigo-500 text-2xl" />,
+          label: 'Businesses',
+          value: (data.businessesOps.total ?? 0).toLocaleString(),
+          border: 'border-indigo-200',
+          href: '/command-center/businesses',
+        },
+        {
+          key: 'suspendedBusinesses',
+          icon: <FaBuilding className="text-rose-500 text-2xl" />,
+          label: 'Suspended businesses',
+          value: (data.businessesOps.suspended ?? 0).toLocaleString(),
+          border: 'border-rose-200',
+          href: '/command-center/businesses?status=suspended',
+        }
+      );
     }
 
     return cards;
-  }, [data?.stats, data?.fraudSummary, showPayments, canViewFraud]);
+  }, [
+    data?.stats,
+    data?.fraudSummary,
+    data?.partnersOps,
+    data?.businessesOps,
+    showPayments,
+    canViewFraud,
+    showUsers,
+    showPartners,
+    showBusinesses,
+    activeLabel,
+    audiences,
+  ]);
+
+  if (!canAccess('dashboard.view')) {
+    return (
+      <div className="admin_homePage admin_home_loading">
+        <p className="admin_home_error">You do not have permission to view the dashboard.</p>
+      </div>
+    );
+  }
 
   if (isLoading && !data) {
     return (
@@ -195,12 +355,30 @@ function DashboardHome() {
         <AdminDemoToggle />
       </div>
 
-      {appliedUserId && !demoMode && (
+      {appliedUserId && !demoMode && showUsers && (
         <p className="dashboard_user_filter_note">
           Recent transactions filtered to user <code>{appliedUserId}</code>. Stats and charts remain
           global.
         </p>
       )}
+
+      {allowedAudiences.length > 0 ? (
+        <fieldset className="home_audience_filters">
+          <legend>Show on home</legend>
+          {HOME_AUDIENCE_OPTIONS.filter((option) => allowedAudiences.includes(option.id)).map(
+            (option) => (
+              <label key={option.id} className="home_audience_option">
+                <input
+                  type="checkbox"
+                  checked={audiences.includes(option.id)}
+                  onChange={() => toggleAudience(option.id)}
+                />
+                <span>{option.label}</span>
+              </label>
+            )
+          )}
+        </fieldset>
+      ) : null}
 
       <section className="stats_section">
         {statCards.length > 0 ? (
@@ -258,6 +436,7 @@ function DashboardHome() {
             </div>
           </div>
 
+          {showUsers ? (
           <div className="card">
             <h2>New Users</h2>
             <div className="card_list">
@@ -287,6 +466,75 @@ function DashboardHome() {
               )}
             </div>
           </div>
+          ) : null}
+
+          {showPartners ? (
+            <div className="card">
+              <h2>Pending partner reviews</h2>
+              <div className="card_list">
+                {data?.partnersOps?.recentPendingReviews?.length ? (
+                  data.partnersOps.recentPendingReviews.map((partner) => (
+                    <Link
+                      key={partner.id}
+                      href={withAdminReturn(
+                        `/command-center/partners/${partner.id}`,
+                        dashboardReturn
+                      )}
+                      className="card_item card_item_link"
+                    >
+                      <div className="card_avatar">
+                        {getInitialsFromDisplayName(partner.displayName)}
+                      </div>
+                      <div className="card_content">
+                        <p className="card_name">{partner.displayName}</p>
+                        <p className="card_amount">{partner.email}</p>
+                      </div>
+                      <div className="card_meta">
+                        <p className="card_time">{formatLastActive(partner.createdAt)}</p>
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <p className="empty_fallback">No pending partner reviews</p>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {showBusinesses ? (
+            <div className="card">
+              <h2>Recent businesses</h2>
+              <div className="card_list">
+                {data?.businessesOps?.recent?.length ? (
+                  data.businessesOps.recent.map((business) => (
+                    <Link
+                      key={business.id}
+                      href={withAdminReturn(
+                        `/command-center/businesses/${business.id}`,
+                        dashboardReturn
+                      )}
+                      className="card_item card_item_link"
+                    >
+                      <div className="card_avatar">
+                        {getInitialsFromDisplayName(business.businessName)}
+                      </div>
+                      <div className="card_content">
+                        <p className="card_name">{business.businessName}</p>
+                        <p className="card_amount">{business.email}</p>
+                      </div>
+                      <div className="card_meta">
+                        <p className="card_time">
+                          {business.createdAt ? formatLastActive(business.createdAt) : '—'}
+                        </p>
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <p className="empty_fallback">No businesses yet</p>
+                )}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="right_column">
@@ -309,13 +557,22 @@ function DashboardHome() {
                     }
                   />
                   <Legend />
-                  <Line
-                    type="monotone"
-                    dataKey="revenue"
-                    stroke="#0064FF"
-                    strokeWidth={2}
-                    dot={{ fill: '#0064FF' }}
-                  />
+                  {splitCharts ? (
+                    <>
+                      <Line type="monotone" dataKey="revenue" name="Total" stroke="#000041" strokeWidth={2} dot={false} />
+                      {showUsers ? <Line type="monotone" dataKey="users" name="Users" stroke="#0064FF" strokeWidth={2} dot={false} /> : null}
+                      {audiences.includes('partners') ? <Line type="monotone" dataKey="partners" name="Partners" stroke="#f59e0b" strokeWidth={2} dot={false} /> : null}
+                      {audiences.includes('business') ? <Line type="monotone" dataKey="business" name="Business" stroke="#6366f1" strokeWidth={2} dot={false} /> : null}
+                    </>
+                  ) : (
+                    <Line
+                      type="monotone"
+                      dataKey="revenue"
+                      stroke="#0064FF"
+                      strokeWidth={2}
+                      dot={{ fill: '#0064FF' }}
+                    />
+                  )}
                 </LineChart>
               </ResponsiveContainer>
               <button className="view_button" onClick={() => setExpandedChart('revenue')}>
@@ -325,7 +582,7 @@ function DashboardHome() {
           )}
 
           <div className="chart_card">
-            <h2>User Growth</h2>
+            <h2>{growthLabel}</h2>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={userGrowthData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -339,7 +596,15 @@ function DashboardHome() {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="users" fill="#0064FF" radius={[4, 4, 0, 0]} />
+                {splitCharts ? (
+                  <>
+                    {showUsers ? <Bar dataKey="users" name="Users" fill="#0064FF" radius={[4, 4, 0, 0]} /> : null}
+                    {audiences.includes('partners') ? <Bar dataKey="partners" name="Partners" fill="#f59e0b" radius={[4, 4, 0, 0]} /> : null}
+                    {audiences.includes('business') ? <Bar dataKey="business" name="Business" fill="#6366f1" radius={[4, 4, 0, 0]} /> : null}
+                  </>
+                ) : (
+                  <Bar dataKey="users" fill="#0064FF" radius={[4, 4, 0, 0]} />
+                )}
               </BarChart>
             </ResponsiveContainer>
             <button className="view_button" onClick={() => setExpandedChart('userGrowth')}>
@@ -362,13 +627,22 @@ function DashboardHome() {
                   }}
                 />
                 <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="volume"
-                  stroke="#0064FF"
-                  fill="#0064FF"
-                  fillOpacity={0.3}
-                />
+                {splitCharts ? (
+                  <>
+                    <Area type="monotone" dataKey="volume" name="Total" stroke="#000041" fill="#000041" fillOpacity={0.12} />
+                    {showUsers ? <Area type="monotone" dataKey="users" name="Users" stroke="#0064FF" fill="#0064FF" fillOpacity={0.18} /> : null}
+                    {audiences.includes('partners') ? <Area type="monotone" dataKey="partners" name="Partners" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.18} /> : null}
+                    {audiences.includes('business') ? <Area type="monotone" dataKey="business" name="Business" stroke="#6366f1" fill="#6366f1" fillOpacity={0.18} /> : null}
+                  </>
+                ) : (
+                  <Area
+                    type="monotone"
+                    dataKey="volume"
+                    stroke="#0064FF"
+                    fill="#0064FF"
+                    fillOpacity={0.3}
+                  />
+                )}
               </AreaChart>
             </ResponsiveContainer>
             <button className="view_button" onClick={() => setExpandedChart('transactionVolume')}>
@@ -403,20 +677,29 @@ function DashboardHome() {
                       }
                     />
                     <Legend />
-                    <Line
-                      type="monotone"
-                      dataKey="revenue"
-                      stroke="#0064FF"
-                      strokeWidth={3}
-                      dot={{ fill: '#0064FF', r: 6 }}
-                    />
+                    {splitCharts ? (
+                      <>
+                        <Line type="monotone" dataKey="revenue" name="Total" stroke="#000041" strokeWidth={3} />
+                        {showUsers ? <Line type="monotone" dataKey="users" name="Users" stroke="#0064FF" strokeWidth={3} /> : null}
+                        {audiences.includes('partners') ? <Line type="monotone" dataKey="partners" name="Partners" stroke="#f59e0b" strokeWidth={3} /> : null}
+                        {audiences.includes('business') ? <Line type="monotone" dataKey="business" name="Business" stroke="#6366f1" strokeWidth={3} /> : null}
+                      </>
+                    ) : (
+                      <Line
+                        type="monotone"
+                        dataKey="revenue"
+                        stroke="#0064FF"
+                        strokeWidth={3}
+                        dot={{ fill: '#0064FF', r: 6 }}
+                      />
+                    )}
                   </LineChart>
                 </ResponsiveContainer>
               </>
             )}
             {expandedChart === 'userGrowth' && (
               <>
-                <h2>User Growth</h2>
+                <h2>{growthLabel}</h2>
                 <ResponsiveContainer width="100%" height={400}>
                   <BarChart data={userGrowthData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -430,7 +713,15 @@ function DashboardHome() {
                       }}
                     />
                     <Legend />
-                    <Bar dataKey="users" fill="#0064FF" radius={[8, 8, 0, 0]} />
+                    {splitCharts ? (
+                      <>
+                        {showUsers ? <Bar dataKey="users" name="Users" fill="#0064FF" radius={[8, 8, 0, 0]} /> : null}
+                        {audiences.includes('partners') ? <Bar dataKey="partners" name="Partners" fill="#f59e0b" radius={[8, 8, 0, 0]} /> : null}
+                        {audiences.includes('business') ? <Bar dataKey="business" name="Business" fill="#6366f1" radius={[8, 8, 0, 0]} /> : null}
+                      </>
+                    ) : (
+                      <Bar dataKey="users" fill="#0064FF" radius={[8, 8, 0, 0]} />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               </>
@@ -451,13 +742,22 @@ function DashboardHome() {
                       }}
                     />
                     <Legend />
-                    <Area
-                      type="monotone"
-                      dataKey="volume"
-                      stroke="#0064FF"
-                      fill="#0064FF"
-                      fillOpacity={0.3}
-                    />
+                    {splitCharts ? (
+                      <>
+                        <Area type="monotone" dataKey="volume" name="Total" stroke="#000041" fill="#000041" fillOpacity={0.12} />
+                        {showUsers ? <Area type="monotone" dataKey="users" name="Users" stroke="#0064FF" fill="#0064FF" fillOpacity={0.18} /> : null}
+                        {audiences.includes('partners') ? <Area type="monotone" dataKey="partners" name="Partners" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.18} /> : null}
+                        {audiences.includes('business') ? <Area type="monotone" dataKey="business" name="Business" stroke="#6366f1" fill="#6366f1" fillOpacity={0.18} /> : null}
+                      </>
+                    ) : (
+                      <Area
+                        type="monotone"
+                        dataKey="volume"
+                        stroke="#0064FF"
+                        fill="#0064FF"
+                        fillOpacity={0.3}
+                      />
+                    )}
                   </AreaChart>
                 </ResponsiveContainer>
               </>

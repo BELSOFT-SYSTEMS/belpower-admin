@@ -142,8 +142,18 @@ export function getMockAudienceOptions() {
   };
 }
 
-export function getMockNotificationHistory() {
-  return getSentNotifications();
+export function getMockNotificationHistory(page = 1, limit = 20) {
+  const history = getSentNotifications();
+  const start = (Math.max(page, 1) - 1) * limit;
+  return {
+    history: history.slice(start, start + limit),
+    pagination: {
+      total: history.length,
+      page,
+      total_pages: Math.max(1, Math.ceil(history.length / limit) || 1),
+      limit,
+    },
+  };
 }
 
 export function getMockNotificationStats(scope: 'mine' | 'all' = 'all') {
@@ -154,6 +164,34 @@ export function getMockNotificationStats(scope: 'mine' | 'all' = 'all') {
     last_broadcast_reach: 1840,
     total_sent: getSentNotifications().length,
   };
+}
+
+export function getMockNotificationPartners(search: string) {
+  const query = search.trim().toLowerCase();
+  return [
+    {
+      id: 'demo-partner-1',
+      agent_full_name: 'Ada Okafor',
+      trading_name: 'AdaPay',
+      business_name: 'AdaPay Limited',
+      email: 'ada@adapay.example',
+      display_name: 'AdaPay',
+      notify_news_updates: true,
+    },
+    {
+      id: 'demo-partner-2',
+      agent_full_name: 'Chinedu Bello',
+      trading_name: 'Bello Bills',
+      business_name: 'Bello Bills Ltd',
+      email: 'hello@bellobills.example',
+      display_name: 'Bello Bills',
+      notify_news_updates: false,
+    },
+  ].filter((partner) => {
+    const haystack =
+      `${partner.display_name} ${partner.business_name} ${partner.agent_full_name} ${partner.email}`.toLowerCase();
+    return !query || haystack.includes(query);
+  });
 }
 
 export function getMockNotificationUsers(search: string) {

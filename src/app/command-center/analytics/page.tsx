@@ -48,8 +48,29 @@ import {
 import type { AnalyticsMetricKey } from '@/constants/analyticsMetricGlossary';
 import {
   DEFAULT_ANALYTICS_SCOPE,
+  type AnalyticsAudience,
   type AnalyticsScopeFlags,
 } from '@/types/adminAnalyticsReports';
+
+const AUDIENCE_COLORS: Record<AnalyticsAudience, string> = {
+  users: '#0064FF',
+  partners: '#f59e0b',
+  business: '#6366f1',
+};
+
+function selectedAudiences(scope: AnalyticsScopeFlags): AnalyticsAudience[] {
+  const next: AnalyticsAudience[] = [];
+  if (scope.includeUsers) next.push('users');
+  if (scope.includePartners) next.push('partners');
+  if (scope.includeBusinesses) next.push('business');
+  return next;
+}
+
+function audienceLabel(audience: AnalyticsAudience) {
+  if (audience === 'partners') return 'Partners';
+  if (audience === 'business') return 'Business';
+  return 'Users';
+}
 
 const PRIMARY = '#0064FF';
 const GREEN = '#16a34a';
@@ -184,8 +205,23 @@ function AnalyticsReportsPageInner() {
   });
 
   const updateScope = (key: keyof AnalyticsScopeFlags, value: boolean) => {
-    setScope((prev) => ({ ...prev, [key]: value }));
+    setScope((prev) => {
+      const next = { ...prev, [key]: value };
+      if (
+        (key === 'includeUsers' || key === 'includePartners' || key === 'includeBusinesses') &&
+        !next.includeUsers &&
+        !next.includePartners &&
+        !next.includeBusinesses
+      ) {
+        return prev;
+      }
+      return next;
+    });
   };
+
+  const audiences = selectedAudiences(scope);
+  const splitCharts = audiences.length > 1;
+  const growthTitle = data?.charts.growthLabel || data?.scope.growthLabel || 'Audience growth';
 
   const balanceStatus = useMemo(() => {
     const fromApi = data?.kpis.buyPowerWalletBalance?.status;
@@ -239,7 +275,7 @@ function AnalyticsReportsPageInner() {
       delta: k?.completedPurchases.deltaPct,
       icon: <FaShoppingCart className="text-blue-500 text-xl" />,
       border: 'border-blue-200',
-      sub: 'Consumer purchase debits',
+      sub: splitCharts ? 'Combined selected audiences' : 'Completed purchase debits',
     },
     {
       key: 'gmv',
@@ -343,23 +379,23 @@ function AnalyticsReportsPageInner() {
     },
     {
       key: 'newUsers',
-      label: 'New users',
+      label: audiences.length === 1 && audiences[0] === 'users' ? 'New users' : 'New accounts',
       metricKey: 'newUsers' as const,
       value: k ? k.newUsers.value.toLocaleString() : '—',
       delta: null,
       icon: <FaUserPlus className="text-pink-500 text-xl" />,
       border: 'border-pink-200',
-      sub: 'Registered in period',
+      sub: 'Created in period',
     },
     {
       key: 'activeBuyers',
-      label: 'Active buyers',
+      label: 'Active accounts',
       metricKey: 'activeBuyers' as const,
       value: k ? k.activeBuyers.value.toLocaleString() : '—',
       delta: null,
       icon: <FaUsers className="text-teal-500 text-xl" />,
       border: 'border-teal-200',
-      sub: 'Buyers with ≥1 purchase',
+      sub: 'Accounts with ≥1 purchase',
     },
   ];
 
@@ -391,7 +427,7 @@ function AnalyticsReportsPageInner() {
     volume: 'Transaction volume',
     profitMix: 'Profit mix',
     paymentMix: 'Purchase mix by product',
-    userGrowth: 'User growth',
+    userGrowth: growthTitle,
   };
 
   const chartBodies: Record<string, ReactNode> = {
@@ -402,7 +438,21 @@ function AnalyticsReportsPageInner() {
           <XAxis dataKey="month" tick={{ fontSize: 11 }} />
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip formatter={formatTooltipNaira} />
+          {splitCharts ? <Legend /> : null}
           <Line type="monotone" dataKey="value" name="Fee GMV" stroke={PRIMARY} strokeWidth={2} dot={false} />
+          {splitCharts
+            ? audiences.map((audience) => (
+                <Line
+                  key={audience}
+                  type="monotone"
+                  dataKey={audience}
+                  name={audienceLabel(audience)}
+                  stroke={AUDIENCE_COLORS[audience]}
+                  strokeWidth={2}
+                  dot={false}
+                />
+              ))
+            : null}
         </LineChart>
       </ResponsiveContainer>
     ),
@@ -424,7 +474,23 @@ function AnalyticsReportsPageInner() {
           <XAxis dataKey="month" tick={{ fontSize: 11 }} />
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
-          <Bar dataKey="value" name="Purchases" fill={PRIMARY} radius={[4, 4, 0, 0]} />
+          {splitCharts ? <Legend /> : null}
+          {splitCharts ? (
+            <>
+              <Bar dataKey="value" name="Total" fill="#000041" radius={[4, 4, 0, 0]} />
+              {audiences.map((audience) => (
+                <Bar
+                  key={audience}
+                  dataKey={audience}
+                  name={audienceLabel(audience)}
+                  fill={AUDIENCE_COLORS[audience]}
+                  radius={[4, 4, 0, 0]}
+                />
+              ))}
+            </>
+          ) : (
+            <Bar dataKey="value" name="Purchases" fill={PRIMARY} radius={[4, 4, 0, 0]} />
+          )}
         </BarChart>
       </ResponsiveContainer>
     ),
@@ -448,7 +514,21 @@ function AnalyticsReportsPageInner() {
           <XAxis dataKey="month" tick={{ fontSize: 11 }} />
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
+          {splitCharts ? <Legend /> : null}
           <Area type="monotone" dataKey="value" name="Volume" stroke={PRIMARY} fill="rgba(0,100,255,0.18)" />
+          {splitCharts
+            ? audiences.map((audience) => (
+                <Area
+                  key={audience}
+                  type="monotone"
+                  dataKey={audience}
+                  name={audienceLabel(audience)}
+                  stroke={AUDIENCE_COLORS[audience]}
+                  fill={AUDIENCE_COLORS[audience]}
+                  fillOpacity={0.12}
+                />
+              ))
+            : null}
         </AreaChart>
       </ResponsiveContainer>
     ),
@@ -521,7 +601,20 @@ function AnalyticsReportsPageInner() {
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
           <Legend />
-          <Line type="monotone" dataKey="newUsers" name="New users" stroke={PRIMARY} strokeWidth={2} />
+          {splitCharts ? (
+            audiences.map((audience) => (
+              <Line
+                key={audience}
+                type="monotone"
+                dataKey={audience}
+                name={audienceLabel(audience)}
+                stroke={AUDIENCE_COLORS[audience]}
+                strokeWidth={2}
+              />
+            ))
+          ) : (
+            <Line type="monotone" dataKey="newUsers" name="New accounts" stroke={PRIMARY} strokeWidth={2} />
+          )}
           <Line type="monotone" dataKey="cumulativeUsers" name="Cumulative" stroke={GREEN} strokeWidth={2} />
         </LineChart>
       </ResponsiveContainer>
@@ -590,6 +683,24 @@ function AnalyticsReportsPageInner() {
             <FaFileCsv className="inline text-green-600" />{' '}
             {isExporting === 'csv' ? 'Exporting…' : 'Export CSV'}
           </button>
+          <button
+            type="button"
+            className="analytics_btn"
+            disabled={!!isExporting}
+            onClick={() => void exportReport('pdf', { pack: 'all' })}
+          >
+            <FaFilePdf className="inline text-red-500" />{' '}
+            {isExporting === 'pdf-all' ? 'Exporting…' : 'Export all scenarios PDF'}
+          </button>
+          <button
+            type="button"
+            className="analytics_btn"
+            disabled={!!isExporting}
+            onClick={() => void exportReport('csv', { pack: 'all' })}
+          >
+            <FaFileCsv className="inline text-green-600" />{' '}
+            {isExporting === 'csv-all' ? 'Exporting…' : 'Export all scenarios CSV'}
+          </button>
         </div>
       </div>
 
@@ -599,11 +710,11 @@ function AnalyticsReportsPageInner() {
           <label className="analytics_scope_check">
             <input
               type="checkbox"
-              checked={scope.includeDeletedUsers}
-              onChange={(e) => updateScope('includeDeletedUsers', e.target.checked)}
+              checked={scope.includeUsers}
+              onChange={(e) => updateScope('includeUsers', e.target.checked)}
             />
-            <span>Include deleted users</span>
-            <MetricHelp metricKey="includeDeletedUsers" />
+            <span>Users</span>
+            <MetricHelp metricKey="includeUsers" />
           </label>
           <label className="analytics_scope_check">
             <input
@@ -611,7 +722,7 @@ function AnalyticsReportsPageInner() {
               checked={scope.includePartners}
               onChange={(e) => updateScope('includePartners', e.target.checked)}
             />
-            <span>Include partners</span>
+            <span>Partners</span>
             <MetricHelp metricKey="includePartners" />
           </label>
           <label className="analytics_scope_check">
@@ -620,8 +731,17 @@ function AnalyticsReportsPageInner() {
               checked={scope.includeBusinesses}
               onChange={(e) => updateScope('includeBusinesses', e.target.checked)}
             />
-            <span>Include businesses</span>
+            <span>Business</span>
             <MetricHelp metricKey="includeBusinesses" />
+          </label>
+          <label className="analytics_scope_check">
+            <input
+              type="checkbox"
+              checked={scope.includeDeletedUsers}
+              onChange={(e) => updateScope('includeDeletedUsers', e.target.checked)}
+            />
+            <span>Include deleted users</span>
+            <MetricHelp metricKey="includeDeletedUsers" />
           </label>
           {canToggleInternalTestExclusion ? (
             <label className="analytics_scope_check">
@@ -711,6 +831,19 @@ function AnalyticsReportsPageInner() {
             })}
       </section>
 
+      {splitCharts && data?.kpis.audienceBreakdown?.length ? (
+        <div className="analytics_audience_breakdown">
+          {data.kpis.audienceBreakdown.map((row) => (
+            <div key={row.audience} className="analytics_audience_chip">
+              <strong>{audienceLabel(row.audience)}</strong>
+              <span>{row.completedPurchases.toLocaleString()} purchases</span>
+              <span>{formatPrice(row.feeBearingGmv)} fee GMV</span>
+              <span>{row.activeAccounts.toLocaleString()} active</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       <div className="analytics_section_header">
         <h2>
           Charts
@@ -734,7 +867,7 @@ function AnalyticsReportsPageInner() {
             'paymentFor',
             chartBodies.paymentMix
           )}
-          {renderChart('userGrowth', 'User growth', 'userGrowth', chartBodies.userGrowth)}
+          {renderChart('userGrowth', growthTitle, 'userGrowth', chartBodies.userGrowth)}
         </div>
       )}
 

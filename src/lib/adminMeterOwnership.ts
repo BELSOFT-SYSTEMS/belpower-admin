@@ -34,7 +34,7 @@ export async function listPrimaryMeterChangeRequests(params?: {
   const q = new URLSearchParams();
   if (params?.status) q.set('status', params.status);
   if (params?.limit) q.set('limit', String(params.limit));
-  if (params?.offset) q.set('offset', String(params.offset));
+  if (params?.offset != null) q.set('offset', String(params.offset));
   const res = await fetch(
     `${ADMIN_API_BASE}/primary-meter-change-requests?${q.toString()}`,
     {
@@ -71,7 +71,7 @@ export async function listMeterOwnershipClaims(params?: {
   const q = new URLSearchParams();
   if (params?.status) q.set('status', params.status);
   if (params?.limit) q.set('limit', String(params.limit));
-  if (params?.offset) q.set('offset', String(params.offset));
+  if (params?.offset != null) q.set('offset', String(params.offset));
   const res = await fetch(`${ADMIN_API_BASE}/meter-ownership-claims?${q.toString()}`, {
     headers: {
       Authorization: `Bearer ${getToken() || ''}`,

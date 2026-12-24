@@ -19,6 +19,7 @@ export type AdminAccount = {
   last_login: string;
   created_by?: string;
   email_verified?: boolean;
+  two_factor_enabled?: boolean;
   all_access?: boolean;
   permissions?: string[];
 };

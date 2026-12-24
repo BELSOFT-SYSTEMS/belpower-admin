@@ -17,8 +17,7 @@ export const CREATABLE_ADMIN_ROLES: AdminRole[] = [
 ];
 
 export function canAccessAdminManagement(actor: AdminProfile | null): boolean {
-  if (getAdminDemoMode()) return true;
-  if (!actor) return false;
+  if (!actor) return getAdminDemoMode();
   if (!ADMIN_MANAGEMENT_VIEWER_ROLES.includes(actor.role)) return false;
   return actor.allAccess || actor.permissions.includes('admins.list');
 }

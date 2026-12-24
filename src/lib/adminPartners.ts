@@ -14,6 +14,8 @@ import type {
   PartnersListParams,
 } from '@/types/adminPartners';
 import { normalizePartnerDetail } from '@/lib/normalizePartnerDetail';
+import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import { getMockPartnerDetail } from '@/data/adminPartnersMock';
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -117,6 +119,14 @@ export async function getPartnersList(
 }
 
 export async function getPartnerDetail(partnerId: string): Promise<PartnerDetail> {
+  if (getAdminDemoMode()) {
+    const mock = getMockPartnerDetail(partnerId);
+    if (!mock) {
+      throw new AuthApiError('Partner not found', 'NOT_FOUND');
+    }
+    return mock;
+  }
+
   const data = await partnerRequest<Record<string, unknown>>(
     `/${encodeURIComponent(partnerId)}`
   );

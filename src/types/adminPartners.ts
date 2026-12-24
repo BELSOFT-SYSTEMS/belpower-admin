@@ -47,6 +47,7 @@ export type PartnerListItem = {
   walletBalance: number;
   utilityWalletBalance?: number;
   bettingWalletBalance?: number;
+  bettingCommissionBalance?: number;
   bettingWalletInUse?: boolean;
   utilityLowBalanceLevel?: PartnerLowBalanceLevel | null;
   bettingLowBalanceLevel?: PartnerLowBalanceLevel | null;
@@ -79,6 +80,7 @@ export type PartnerDetail = PartnerListItem & {
   rejectedAt?: string | null;
   rejectionReason?: string | null;
   transactionTotal?: number;
+  transactionCount?: number;
   apiKeys: PartnerApiKeySummary[];
   quickActions: PartnersQuickActions;
 };

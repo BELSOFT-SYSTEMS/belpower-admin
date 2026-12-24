@@ -43,6 +43,7 @@ export function TransactionServiceDetail({ transaction }: Props) {
   const isAirtime = type === 'airtime';
   const isData = type === 'data';
   const isDeposit = type === 'deposit';
+  const isBetting = type === 'betting';
 
   const iconSrc = getTransactionIcon({
     type: transaction.type,
@@ -94,6 +95,14 @@ export function TransactionServiceDetail({ transaction }: Props) {
           {isData && transaction.data_bundle && (
             <p className="service_detail_subtitle">{transaction.data_bundle}</p>
           )}
+          {isBetting && transaction.phone_number && (
+            <p className="service_detail_meter">
+              Account <span className="service_detail_mono">{transaction.phone_number}</span>
+            </p>
+          )}
+          {isBetting && transaction.package_name && (
+            <p className="service_detail_subtitle">{transaction.package_name}</p>
+          )}
           {isDeposit && (
             <p className="service_detail_subtitle">Wallet credit — bank or card funding</p>
           )}
@@ -128,6 +137,21 @@ export function TransactionServiceDetail({ transaction }: Props) {
                 label="Network"
                 value={getProviderDisplayName(transaction.provider)}
               />
+            )}
+            {isBetting && (
+              <>
+                <ServiceField label="Account ID" value={transaction.phone_number} />
+                <ServiceField label="Account name" value={transaction.customer_name} />
+                <ServiceField
+                  label="Provider"
+                  value={getProviderDisplayName(transaction.provider)}
+                />
+                <ServiceField label="Service" value={transaction.package_name} />
+                <ServiceField
+                  label="Payment method"
+                  value={getPaymentMethodLabel(transaction.payment_method)}
+                />
+              </>
             )}
             {isDeposit && (
               <ServiceField label="Funding type" value="Wallet top-up" />

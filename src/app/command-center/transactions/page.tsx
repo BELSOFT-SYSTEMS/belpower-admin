@@ -42,6 +42,7 @@ export default function TransactionsPage() {
   const [statusFilter, setStatusFilter] = useState(
     statusParam === 'pending' ? 'pending' : TRANSACTION_FILTER_ALL
   );
+  const [portalModeFilter, setPortalModeFilter] = useState<'live' | 'sandbox' | 'all'>('live');
   const [page, setPage] = useState(1);
   const [bulkBusy, setBulkBusy] = useState(false);
 
@@ -72,6 +73,7 @@ export default function TransactionsPage() {
     statusFilter,
     page,
     userId: userIdFilter,
+    portalMode: portalModeFilter,
   });
 
   const transactionsListReturn = useMemo(() => {
@@ -188,7 +190,7 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, categoryFilter, statusFilter, userIdFilter]);
+  }, [searchTerm, categoryFilter, statusFilter, portalModeFilter, userIdFilter]);
 
   const resolvedCanViewMoneyStats = useMemo(
     () => canViewMoneyStats || canViewTransactionMoneyStats(admin, filters),
@@ -271,6 +273,8 @@ export default function TransactionsPage() {
         searchTerm={searchTerm}
         categoryFilter={categoryFilter}
         statusFilter={statusFilter}
+        portalModeFilter={portalModeFilter}
+        showPortalModeFilter
         page={page}
         showQuickActions
         showInternalTestBadge={canViewInternalTestTransactions}
@@ -284,6 +288,9 @@ export default function TransactionsPage() {
         onSearchChange={setSearchTerm}
         onCategoryFilterChange={setCategoryFilter}
         onStatusFilterChange={setStatusFilter}
+        onPortalModeFilterChange={(value) =>
+          setPortalModeFilter(value as 'live' | 'sandbox' | 'all')
+        }
         onPageChange={setPage}
         onReview={handleReview}
         onBlock={handleBlock}

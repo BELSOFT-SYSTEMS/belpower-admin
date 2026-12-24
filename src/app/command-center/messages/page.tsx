@@ -3,10 +3,21 @@
 import { FaComments } from 'react-icons/fa';
 import '@/styles/adminMessages.css';
 import '@/styles/adminShared.css';
+import { useAdminAuth } from '@/context/AdminAuthContext';
 
 // Full mock UI preserved in page.mock.tsx for future implementation.
 
 export default function MessagesPage() {
+  const { canAccess } = useAdminAuth();
+  if (!canAccess('messages.view')) {
+    return (
+      <div className="messages_page">
+        <h1>Messages</h1>
+        <p>You do not have permission to view messages.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="messages_page">
       <h1>Messages</h1>

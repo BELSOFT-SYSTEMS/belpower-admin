@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
+import { getMockPartnersList } from '@/data/adminPartnersMock';
+import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminAnalytics } from '@/context/AdminAnalyticsContext';
 import { getPartnersList } from '@/lib/adminPartners';
 import type {
@@ -34,6 +36,7 @@ export function useAdminPartnersList({
   page,
   limit = 20,
 }: UseAdminPartnersListOptions) {
+  const { admin } = useAdminAuth();
   const { refreshKey } = useAdminAnalytics();
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [data, setData] = useState<PartnersListData | null>(null);
@@ -65,10 +68,9 @@ export function useAdminPartnersList({
     setError(null);
 
     try {
-      if (getAdminDemoMode()) {
-        throw new Error('Partner list demo mode is not configured');
-      }
-      const result = await getPartnersList(queryParams);
+      const result = getAdminDemoMode()
+        ? getMockPartnersList(admin, queryParams)
+        : await getPartnersList(queryParams);
       setData(result);
       if (result.stats) {
         setCachedStats(result.stats);
@@ -79,7 +81,7 @@ export function useAdminPartnersList({
     } finally {
       setIsLoading(false);
     }
-  }, [queryParams, refreshKey]);
+  }, [admin, queryParams, refreshKey]);
 
   useEffect(() => {
     refresh();

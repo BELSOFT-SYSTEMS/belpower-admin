@@ -106,7 +106,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!admin && !!getStoredToken(),
       isLoading,
       canAccess: (permissionKey: string) =>
-        demoMode ? true : canAccess(admin, permissionKey),
+        demoMode && !admin ? true : canAccess(admin, permissionKey),
       refreshProfile,
       logout,
       setAdmin,

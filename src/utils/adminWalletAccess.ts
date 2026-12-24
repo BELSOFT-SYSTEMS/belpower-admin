@@ -16,8 +16,7 @@ export function canViewProviderWalletBalance(admin: AdminProfile | null): boolea
 }
 
 export function canViewWalletPage(admin: AdminProfile | null): boolean {
-  if (getAdminDemoMode()) return true;
-  if (!admin) return false;
+  if (!admin) return getAdminDemoMode();
   if (admin.allAccess) return true;
   return admin.permissions.includes('transactions.list');
 }

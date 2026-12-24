@@ -510,6 +510,25 @@ function filterTransactions(
     filtered = filtered.filter((tx) => tx.userId === userId);
   }
 
+  if (params.partnerId?.trim()) {
+    const partnerId = params.partnerId.trim();
+    filtered = filtered.filter((tx) => tx.partnerId === partnerId);
+  }
+
+  if (!params.partnerId?.trim() && !params.businessId?.trim()) {
+    if (params.portalMode === 'sandbox') {
+      filtered = filtered.filter((tx) => Boolean(tx.partnerId) && Boolean(tx.isSandbox));
+    } else if (params.portalMode === 'all') {
+      // Include consumer and partner transactions.
+    } else {
+      filtered = filtered.filter((tx) => !tx.partnerId);
+    }
+  } else if (params.portalMode === 'sandbox') {
+    filtered = filtered.filter((tx) => Boolean(tx.isSandbox));
+  } else if (params.portalMode === 'live') {
+    filtered = filtered.filter((tx) => !tx.isSandbox);
+  }
+
   if (params.type) {
     filtered = filtered.filter((tx) => tx.type === params.type);
   } else if (params.paymentMethod === 'wallet') {

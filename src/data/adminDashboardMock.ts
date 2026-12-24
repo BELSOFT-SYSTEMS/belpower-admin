@@ -5,6 +5,7 @@ import type { AdminProfile } from '@/types/adminAuth';
 import type {
   DashboardNewUser,
   DashboardOverview,
+  DashboardAudience,
   DashboardOverviewParams,
   DashboardRecentTransaction,
 } from '@/types/adminDashboard';
@@ -174,21 +175,54 @@ export function getMockDashboardOverview(
   const recentLimit = params.recentLimit ?? 5;
   const showMoney = canViewMoneyStats(admin);
   const monthKeys = buildMonthKeys(months);
+  const audiences: DashboardAudience[] = params.audiences?.length
+    ? params.audiences
+    : ['users'];
+  const split = audiences.length > 1;
+  const includeUsers = audiences.includes('users');
+  const includePartners = audiences.includes('partners');
+  const includeBusiness = audiences.includes('business');
+  const growthLabel =
+    audiences.length === 1
+      ? includePartners
+        ? 'Partner growth'
+        : includeBusiness
+          ? 'Business growth'
+          : 'User growth'
+      : 'Audience growth';
 
-  const revenueSeries = monthKeys.map((month, index) => ({
-    month,
-    amount: 4_200_000 + index * 185_000 + (index % 2) * 90_000,
-  }));
+  const revenueSeries = monthKeys.map((month, index) => {
+    const users = includeUsers ? 4_200_000 + index * 185_000 + (index % 2) * 90_000 : 0;
+    const partners = includePartners ? 860_000 + index * 42_000 : 0;
+    const business = includeBusiness ? 540_000 + index * 28_000 : 0;
+    return {
+      month,
+      amount: users + partners + business,
+      ...(split ? { users, partners, business } : {}),
+    };
+  });
 
-  const transactionVolume = monthKeys.map((month, index) => ({
-    month,
-    count: 820 + index * 47 + (index % 3) * 18,
-  }));
+  const transactionVolume = monthKeys.map((month, index) => {
+    const users = includeUsers ? 820 + index * 47 + (index % 3) * 18 : 0;
+    const partners = includePartners ? 140 + index * 9 : 0;
+    const business = includeBusiness ? 96 + index * 6 : 0;
+    return {
+      month,
+      count: users + partners + business,
+      ...(split ? { users, partners, business } : {}),
+    };
+  });
 
-  const userGrowth = monthKeys.map((month, index) => ({
-    month,
-    count: 120 + index * 14 + (index % 2) * 9,
-  }));
+  const userGrowth = monthKeys.map((month, index) => {
+    const users = includeUsers ? 120 + index * 14 + (index % 2) * 9 : 0;
+    const partners = includePartners ? 4 + (index % 3) : 0;
+    const business = includeBusiness ? 3 + (index % 2) : 0;
+    return {
+      month,
+      count: users + partners + business,
+      ...(split ? { users, partners, business } : {}),
+    };
+  });
 
   const recentTransactions = DEMO_TRANSACTIONS.slice(0, recentLimit);
   const newUsers = DEMO_NEW_USERS.slice(0, recentLimit);
@@ -200,13 +234,19 @@ export function getMockDashboardOverview(
         amount: 48_750_000,
         currency: 'NGN',
       },
-      totalTransactions: 12_486,
-      activeUsers: 3_842,
-      pendingTransactions: 27,
+      totalTransactions:
+        (includeUsers ? 12_486 : 0) + (includePartners ? 2_140 : 0) + (includeBusiness ? 980 : 0),
+      activeUsers:
+        (includeUsers ? 3_842 : 0) + (includePartners ? 28 : 0) + (includeBusiness ? 13 : 0),
+      pendingTransactions:
+        (includeUsers ? 27 : 0) + (includePartners ? 4 : 0) + (includeBusiness ? 2 : 0),
     },
     recentTransactions,
-    newUsers,
+    newUsers: includeUsers ? newUsers : [],
     charts: {
+      splitByAudience: split,
+      selectedAudiences: [...audiences],
+      growthLabel,
       revenueOverview: {
         visible: showMoney,
         series: revenueSeries,
@@ -220,7 +260,47 @@ export function getMockDashboardOverview(
       canViewInternalTestUsers: getAdminDemoMode() || canAccess(admin, 'users.list'),
       canViewDeletedUsers: false,
       appliedUserId: params.userId?.trim() ? params.userId.trim() : null,
+      audiences: [...audiences],
+      growthLabel,
     },
+    partnersOps: canAccess(admin, 'partners.list')
+      ? {
+          visible: true,
+          pendingReviews: 3,
+          activePartners: 28,
+          pendingDeposits: canAccess(admin, 'partners.wallet_credit_manual') ? 2 : null,
+          lowBalanceCount: 4,
+          criticalLowBalanceCount: 1,
+          recentPendingReviews: [
+            {
+              id: 'demo-partner-pending-1',
+              displayName: 'Lagos Bills Hub',
+              email: 'ops@lagosbills.example',
+              status: 'pending_review',
+              createdAt: hoursAgo(6),
+            },
+          ],
+        }
+      : { visible: false },
+    businessesOps: canAccess(admin, 'businesses.list')
+      ? {
+          visible: true,
+          total: 16,
+          active: 13,
+          suspended: 2,
+          inactive: 1,
+          recent: [
+            {
+              id: 'demo-business-1',
+              businessId: 'BIZ-1001',
+              businessName: 'Northwind Utilities',
+              email: 'finance@northwind.example',
+              status: 'active',
+              createdAt: hoursAgo(20),
+            },
+          ],
+        }
+      : { visible: false },
     fraudSummary: canAccess(admin, 'fraud.view')
       ? {
           visible: true,

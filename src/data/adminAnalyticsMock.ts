@@ -8,38 +8,66 @@ export function getMockAnalyticsReport(
   scopeInput?: Partial<AnalyticsScopeFlags>
 ): AnalyticsReport {
   const scope = { ...DEFAULT_ANALYTICS_SCOPE, ...scopeInput };
+  const includeUsers = scope.includeUsers !== false;
+  const includePartners = Boolean(scope.includePartners);
+  const includeBusinesses = Boolean(scope.includeBusinesses);
+  const selectedCount =
+    Number(includeUsers) + Number(includePartners) + Number(includeBusinesses) || 1;
+  const split = selectedCount > 1;
   const boost =
     (scope.includeDeletedUsers ? 1 : 0) +
-    (scope.includePartners ? 1 : 0) +
-    (scope.includeBusinesses ? 1 : 0);
+    (includeUsers ? 0 : -1) +
+    (includePartners ? 1 : 0) +
+    (includeBusinesses ? 1 : 0);
   const purchases = 418 + boost * 12;
   const feeGmv = 5483994 + boost * 85000;
   const sc = 30300 + boost * 400;
   const refundedCount = scope.excludeRefundedOriginals ? 0 : 14;
   const refundedGmv = scope.excludeRefundedOriginals ? 0 : 128500;
+  const audiences = [
+    includeUsers ? 'users' : null,
+    includePartners ? 'partners' : null,
+    includeBusinesses ? 'business' : null,
+  ].filter(Boolean) as Array<'users' | 'partners' | 'business'>;
+  const growthLabel =
+    audiences.length === 1
+      ? audiences[0] === 'partners'
+        ? 'Partner growth'
+        : audiences[0] === 'business'
+          ? 'Business growth'
+          : 'User growth'
+      : 'Audience growth';
 
   const parts = [
-    scope.includePartners ? 'partners included' : 'partners excluded',
-    scope.includeBusinesses ? 'businesses included' : 'businesses excluded',
+    includeUsers ? 'users included' : 'users excluded',
+    includePartners ? 'partners included (live only)' : 'partners excluded',
+    includeBusinesses ? 'businesses included' : 'businesses excluded',
     scope.includeDeletedUsers ? 'deleted users included' : 'deleted users excluded',
     'internal test excluded',
     scope.excludeRefundedOriginals
       ? 'refunded originals excluded'
       : 'refunded originals included in KPIs',
+    'BuyPower float, commission balance, and transfer top-ups stay platform-wide',
   ];
 
   return {
     period: { start: '2026-01-01', end: '2026-11-13' },
     scope: {
       includeDeletedUsers: scope.includeDeletedUsers,
-      includePartners: scope.includePartners,
-      includeBusinesses: scope.includeBusinesses,
+      includeUsers,
+      includePartners,
+      includeBusinesses,
       excludeRefundedOriginals: scope.excludeRefundedOriginals,
       excludeInternalTest: true,
-      excludePartners: !scope.includePartners,
-      excludeBusinesses: !scope.includeBusinesses,
+      excludeUsers: !includeUsers,
+      excludePartners: !includePartners,
+      excludeBusinesses: !includeBusinesses,
       excludeDeletedUsers: !scope.includeDeletedUsers,
       includeGuests: true,
+      audiences,
+      audienceSlug: audiences.length === 3 ? 'combined' : audiences.join('-') || 'users',
+      combined: split,
+      growthLabel,
       note: `Demo analytics scope: ${parts.join('; ')}.`,
     },
     filters: {
@@ -82,11 +110,35 @@ export function getMockAnalyticsReport(
       },
       transferTopup: { available: false, count: 0, total: 0, types: [] },
       refundedOriginals: { count: refundedCount, gmv: refundedGmv },
-      totalUsers: { value: 1842 + (scope.includeDeletedUsers ? 40 : 0) },
-      newUsers: { value: 126 },
-      activeBuyers: { value: 312 + boost * 3 },
+      totalUsers: {
+        value:
+          (includeUsers ? 1842 + (scope.includeDeletedUsers ? 40 : 0) : 0) +
+          (includePartners ? 28 : 0) +
+          (includeBusinesses ? 16 : 0),
+      },
+      newUsers: {
+        value: (includeUsers ? 126 : 0) + (includePartners ? 4 : 0) + (includeBusinesses ? 3 : 0),
+      },
+      activeBuyers: {
+        value:
+          (includeUsers ? 312 : 0) +
+          (includePartners ? 18 : 0) +
+          (includeBusinesses ? 11 : 0),
+      },
+      audienceBreakdown: audiences.map((audience) => ({
+        audience,
+        completedPurchases: audience === 'users' ? 418 : audience === 'partners' ? 86 : 42,
+        feeBearingGmv: audience === 'users' ? 5483994 : audience === 'partners' ? 920000 : 410000,
+        serviceCharges: audience === 'users' ? 30300 : audience === 'partners' ? 6400 : 2800,
+        totalAccounts: audience === 'users' ? 1842 : audience === 'partners' ? 28 : 16,
+        newAccounts: audience === 'users' ? 126 : audience === 'partners' ? 4 : 3,
+        activeAccounts: audience === 'users' ? 312 : audience === 'partners' ? 18 : 11,
+      })),
     },
     charts: {
+      splitByAudience: split,
+      selectedAudiences: audiences,
+      growthLabel,
       feeGmvByMonth: [
         { month: '2026-06', value: 690000 },
         { month: '2026-07', value: 520000 },
@@ -94,7 +146,17 @@ export function getMockAnalyticsReport(
         { month: '2026-09', value: 580000 },
         { month: '2026-10', value: 640000 },
         { month: '2026-11', value: 390000 },
-      ],
+      ].map((row) =>
+        split
+          ? {
+              ...row,
+              total: row.value,
+              users: includeUsers ? Math.round(row.value * 0.72) : 0,
+              partners: includePartners ? Math.round(row.value * 0.18) : 0,
+              business: includeBusinesses ? Math.round(row.value * 0.1) : 0,
+            }
+          : row
+      ),
       combinedProfitByMonth: [
         { month: '2026-06', value: 17400 },
         { month: '2026-07', value: 12100 },
@@ -110,7 +172,17 @@ export function getMockAnalyticsReport(
         { month: '2026-09', value: 39 },
         { month: '2026-10', value: 45 },
         { month: '2026-11', value: 22 },
-      ],
+      ].map((row) =>
+        split
+          ? {
+              ...row,
+              total: row.value,
+              users: includeUsers ? Math.round(row.value * 0.7) : 0,
+              partners: includePartners ? Math.round(row.value * 0.2) : 0,
+              business: includeBusinesses ? Math.max(row.value - Math.round(row.value * 0.7) - Math.round(row.value * 0.2), 0) : 0,
+            }
+          : row
+      ),
       scVsCommissionByMonth: [
         { month: '2026-06', sc: 2600, commission: 14800 },
         { month: '2026-07', sc: 3100, commission: 9000 },
@@ -126,7 +198,17 @@ export function getMockAnalyticsReport(
         { month: '2026-09', value: 39 },
         { month: '2026-10', value: 45 },
         { month: '2026-11', value: 22 },
-      ],
+      ].map((row) =>
+        split
+          ? {
+              ...row,
+              total: row.value,
+              users: includeUsers ? Math.round(row.value * 0.7) : 0,
+              partners: includePartners ? Math.round(row.value * 0.2) : 0,
+              business: includeBusinesses ? Math.max(row.value - Math.round(row.value * 0.7) - Math.round(row.value * 0.2), 0) : 0,
+            }
+          : row
+      ),
       profitMix: [
         { key: 'sc', label: 'Service charges (SC)', value: 30300 },
         { key: 'commission', label: 'BuyPower commission', value: 84664.22 },
@@ -144,7 +226,16 @@ export function getMockAnalyticsReport(
         { month: '2026-09', newUsers: 28, cumulativeUsers: 1665 },
         { month: '2026-10', newUsers: 31, cumulativeUsers: 1696 },
         { month: '2026-11', newUsers: 20, cumulativeUsers: 1716 },
-      ],
+      ].map((row) => ({
+        ...row,
+        users: includeUsers ? row.newUsers : 0,
+        partners: includePartners ? 2 : 0,
+        business: includeBusinesses ? 1 : 0,
+        newUsers:
+          (includeUsers ? row.newUsers : 0) +
+          (includePartners ? 2 : 0) +
+          (includeBusinesses ? 1 : 0),
+      })),
     },
     monthly: [
       {

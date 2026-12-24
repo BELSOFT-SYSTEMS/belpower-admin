@@ -27,6 +27,8 @@ type AdminTransactionsListViewProps = {
   searchTerm: string;
   categoryFilter: string;
   statusFilter: string;
+  portalModeFilter?: string;
+  showPortalModeFilter?: boolean;
   page: number;
   showUser?: boolean;
   showQuickActions?: boolean;
@@ -47,6 +49,7 @@ type AdminTransactionsListViewProps = {
   onSearchChange: (value: string) => void;
   onCategoryFilterChange: (value: string) => void;
   onStatusFilterChange: (value: string) => void;
+  onPortalModeFilterChange?: (value: string) => void;
   onPageChange: (page: number) => void;
   onReview: (tx: AdminTransaction) => void;
   onBlock: (tx: AdminTransaction) => void;
@@ -82,6 +85,8 @@ export function AdminTransactionsListView({
   searchTerm,
   categoryFilter,
   statusFilter,
+  portalModeFilter = 'live',
+  showPortalModeFilter = false,
   page,
   showUser = true,
   showQuickActions = false,
@@ -97,6 +102,7 @@ export function AdminTransactionsListView({
   onSearchChange,
   onCategoryFilterChange,
   onStatusFilterChange,
+  onPortalModeFilterChange,
   onPageChange,
   onReview,
   onBlock,
@@ -153,6 +159,19 @@ export function AdminTransactionsListView({
                 { value: 'flagged', label: 'Flagged' },
               ]}
             />
+            {showPortalModeFilter ? (
+              <AdminDropdown
+                variant="filter"
+                value={portalModeFilter}
+                onChange={(value) => onPortalModeFilterChange?.(value)}
+                aria-label="Filter by live or sandbox"
+                options={[
+                  { value: 'live', label: 'Live' },
+                  { value: 'sandbox', label: 'Sandbox' },
+                  { value: 'all', label: 'Live + sandbox' },
+                ]}
+              />
+            ) : null}
           </>
         }
       />

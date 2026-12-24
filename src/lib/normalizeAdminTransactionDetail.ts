@@ -240,11 +240,17 @@ export function normalizeAdminTransactionDetail(raw: RawRecord): TransactionDeta
     meterNumber: pickString(raw, 'meterNumber', 'meter_number'),
     token: pickString(raw, 'token', 'token'),
     units: pickNumber(raw, 'units', 'units'),
-    phoneNumber: pickString(raw, 'phoneNumber', 'phone_number'),
+    phoneNumber:
+      pickString(raw, 'phoneNumber', 'phone_number') ||
+      pickString(raw, 'bettingAccount', 'betting_account'),
     smartcardNumber: pickString(raw, 'smartcardNumber', 'smartcard_number'),
-    packageName: pickString(raw, 'packageName', 'package_name'),
+    packageName:
+      pickString(raw, 'packageName', 'package_name') ||
+      pickString(raw, 'bettingService', 'betting_service'),
     dataBundle: pickString(raw, 'dataBundle', 'data_bundle'),
-    customerName: pickString(raw, 'customerName', 'customer_name'),
+    customerName:
+      pickString(raw, 'customerName', 'customer_name') ||
+      pickString(raw, 'bettingAccountName', 'betting_account_name'),
     address: pickString(raw, 'address', 'address'),
     fraud,
     payment,

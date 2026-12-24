@@ -31,7 +31,7 @@ export function useAdminAnalyticsReports({
   const [data, setData] = useState<AnalyticsReport | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isExporting, setIsExporting] = useState<'pdf' | 'csv' | null>(null);
+  const [isExporting, setIsExporting] = useState<'pdf' | 'csv' | 'pdf-all' | 'csv-all' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
@@ -127,15 +127,20 @@ export function useAdminAnalyticsReports({
   }, [load, refreshKey, enabled]);
 
   const exportReport = useCallback(
-    async (format: 'pdf' | 'csv') => {
+    async (format: 'pdf' | 'csv', options?: { pack?: 'all' }) => {
       if (getAdminDemoMode()) {
         setError('Exports are disabled in demo mode');
         return;
       }
-      setIsExporting(format);
+      setIsExporting(options?.pack === 'all' ? (`${format}-all` as 'pdf-all' | 'csv-all') : format);
       setError(null);
       try {
-        await downloadAnalyticsExport(format, { startDate, endDate, scope });
+        await downloadAnalyticsExport(format, {
+          startDate,
+          endDate,
+          scope,
+          pack: options?.pack,
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : `Failed to export ${format}`);
       } finally {

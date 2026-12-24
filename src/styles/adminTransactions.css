@@ -384,7 +384,8 @@
 
 .admin_txn_title .pill_refund,
 .admin_txn_title .pill_cashback,
-.admin_txn_title .pill_internal_test {
+.admin_txn_title .pill_internal_test,
+.admin_txn_title .pill_sandbox {
     margin-left: 0.5rem;
     vertical-align: middle;
 }

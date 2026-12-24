@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   FaHandshake,
   FaSearch,
@@ -22,6 +23,7 @@ import '@/styles/adminShared.css';
 import { AdminDropdown } from '@/components/admin/ui/AdminDropdown';
 import { AdminCriticalAlert } from '@/components/admin/ui/AdminCriticalAlert';
 import { resolveCriticalSeverity } from '@/utils/adminCriticalSeverity';
+import { PartnerDepositRequestsPanel } from '@/components/admin/partners/walletCredit/PartnerDepositRequestsPanel';
 import {
   PartnerQuickActionModal,
   type PartnerQuickActionType,
@@ -62,8 +64,14 @@ type PendingAction = {
 
 export default function PartnersPage() {
   const { canAccess } = useAdminAuth();
+  const searchParams = useSearchParams();
+  const statusParam = searchParams.get('status');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useState(statusParam || 'active');
+
+  useEffect(() => {
+    if (statusParam) setStatusFilter(statusParam);
+  }, [statusParam]);
   const [page, setPage] = useState(1);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -197,12 +205,18 @@ export default function PartnersPage() {
       ]
     : [];
 
-  const statusFilterOptions = buildPartnersStatusFilterOptions(filters);
+  const pendingReviewCount = stats?.pendingReview?.count ?? 0;
+  const statusFilterOptions = buildPartnersStatusFilterOptions(filters, pendingReviewCount);
   const refundsBlockedCount = stats?.refundsBlocked?.count ?? 0;
   const refundsBlockedOnPage = partners.filter((partner) => partner.refundsBlocked).length;
   const refundsSeverity = resolveCriticalSeverity(refundsBlockedCount, refundsBlockedOnPage);
   const totalPages = pagination?.totalPages ?? 1;
   const isRowBusy = (partnerId: string) => actingPartnerId === partnerId;
+
+  const applyStatusFilter = (nextStatus: string) => {
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
 
   return (
     <div className="users_page partners_page">
@@ -210,20 +224,88 @@ export default function PartnersPage() {
 
       {statCards.length > 0 && (
         <section className="stats_section">
-          {statCards.map((stat) => (
-            <div key={stat.key} className={`${stat.border} stats_card`}>
-              <div className="stats_header">
-                <p>{stat.label}</p>
-                {stat.icon}
-              </div>
-              <div className="stats_bottom">
-                <h2>{stat.value}</h2>
-                <p>{stat.sub}</p>
-              </div>
-            </div>
-          ))}
+          {statCards.map((stat) => {
+            const filterValue =
+              stat.key === 'pending'
+                ? 'pending_review'
+                : stat.key === 'active'
+                  ? 'active'
+                  : stat.key === 'refunds'
+                    ? 'refunds_blocked'
+                    : stat.key === 'blocked'
+                      ? 'blocked'
+                      : stat.key === 'deactivated'
+                        ? 'deactivated'
+                        : stat.key === 'total'
+                          ? '__all__'
+                          : null;
+
+            if (!filterValue) {
+              return (
+                <div key={stat.key} className={`${stat.border} stats_card`}>
+                  <div className="stats_header">
+                    <p>{stat.label}</p>
+                    {stat.icon}
+                  </div>
+                  <div className="stats_bottom">
+                    <h2>{stat.value}</h2>
+                    <p>{stat.sub}</p>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <button
+                key={stat.key}
+                type="button"
+                className={`${stat.border} stats_card stats_card_button${
+                  statusFilter === filterValue ? ' stats_card_active' : ''
+                }${stat.key === 'pending' && pendingReviewCount > 0 ? ' stats_card_pending' : ''}`}
+                onClick={() => applyStatusFilter(filterValue)}
+              >
+                <div className="stats_header">
+                  <p>{stat.label}</p>
+                  {stat.icon}
+                </div>
+                <div className="stats_bottom">
+                  <h2>{stat.value}</h2>
+                  <p>{stat.sub}</p>
+                </div>
+              </button>
+            );
+          })}
         </section>
       )}
+
+      {canAccess('partners.wallet_credit_manual') ? (
+        <section className="partners_deposit_queue">
+          <PartnerDepositRequestsPanel showPartnerLink onUpdated={refresh} />
+        </section>
+      ) : null}
+
+      {pendingReviewCount > 0 && statusFilter !== 'pending_review' ? (
+        <div className="partners_pending_banner" role="status">
+          <FaClock aria-hidden />
+          <div>
+            <strong>
+              {pendingReviewCount} partner application{pendingReviewCount === 1 ? '' : 's'} awaiting
+              review
+            </strong>
+            <p>
+              The list is showing {statusFilter === 'active' ? 'active partners' : 'the current filter'}.
+              Open pending review to approve or reject new applications.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="partners_pending_banner_btn"
+            onClick={() => applyStatusFilter('pending_review')}
+          >
+            Review pending
+          </button>
+        </div>
+      ) : null}
 
       {refundsSeverity && (
         <AdminCriticalAlert
@@ -329,7 +411,7 @@ export default function PartnersPage() {
 
                       <div className="admin_user_meta">
                         <div className="partner_list_meta_values">
-                          <span title="Utility / Betting">
+                          <span title="Utility / Betting / Commission">
                             <span
                               className={partnerWalletAmountClass(
                                 lowBalanceIndicators.find((item) => item.key === 'utility')?.level
@@ -344,6 +426,8 @@ export default function PartnersPage() {
                               )}
                             >
                               B {formatPrice(partner.bettingWalletBalance ?? 0)}
+                              {' · '}
+                              C {formatPrice(partner.bettingCommissionBalance ?? 0)}
                             </span>
                           </span>
                           <span>{formatAdminDateTime(partner.createdAt)}</span>

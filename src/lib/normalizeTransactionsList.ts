@@ -135,6 +135,8 @@ export function normalizeApiTransactionListItem(raw: RawRecord): ApiTransactionL
     paymentMethod: pickString(raw, 'paymentMethod', 'payment_method'),
     requeryRecommended: pickBool(raw, 'requeryRecommended', 'requery_recommended'),
     requeryReason: pickString(raw, 'requeryReason', 'requery_reason'),
+    isSandbox: pickBool(raw, 'isSandbox', 'is_sandbox'),
+    partnerApiMode: pickString(raw, 'partnerApiMode', 'partner_api_mode'),
     isRefund:
       pickBool(raw, 'isRefund', 'is_refund') ||
       normalizeTransactionType(pick(raw, 'type', 'type')) === 'refund',

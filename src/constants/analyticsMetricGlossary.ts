@@ -12,7 +12,7 @@ export const ANALYTICS_METRIC_GLOSSARY = {
   buyPowerWalletBalance:
     'Main figure is live BuyPower wallet float (GET /wallet/balance). Subtitle is float at the selected start date, inferred from the nearest synced ledger row’s balance_before/after. Green ≥ ₦1,000,000, amber under ₦1M (≥ ₦500,000), red under ₦500,000.',
   activeBuyers:
-    'Distinct BelPower users in the current Analytics scope with ≥1 completed purchase in the period.',
+    'Distinct accounts in the current audience selection with ≥1 completed purchase in the period: users, partners, or businesses.',
   feeTxs: 'Count of completed purchases that included a service charge.',
   paymentFor:
     'Share of completed purchases by product category (from Transaction.payment_for): Electricity, Airtime, Data, Cable TV, Betting, plus ops rows like Adjustment or Refund correction. Counts are for the selected date range and Analytics scope.',
@@ -20,14 +20,18 @@ export const ANALYTICS_METRIC_GLOSSARY = {
   reversal: 'BuyPower wallet credit that undoes a failed/reversed vend.',
   completedPurchases:
     'Completed purchase debits in the selected period under the current Analytics scope.',
-  newUsers: 'Users who registered within the selected period (respects current scope).',
-  userGrowth: 'New user registrations by month, with running cumulative total.',
+  newUsers: 'Accounts created in the selected period for the chosen audiences.',
+  userGrowth: 'New accounts by month for the selected audiences, with a running cumulative total.',
   includeDeletedUsers:
     'When checked, soft-deleted users and their purchases are counted in Analytics KPIs and user totals.',
+  includeUsers:
+    'Consumer purchases where partner_id and business_id are empty. Guests are included.',
   includePartners:
-    'When checked, partner API purchases are included in Analytics (normally excluded; partners also have their own tab).',
+    'Live partner purchases only. Sandbox and demo partner activity stay excluded.',
   includeBusinesses:
-    'When checked, BelPower Business purchases are included in Analytics (normally excluded; businesses also have their own tab).',
+    'BelPower Business purchases where business_id is set.',
+  buyPowerWalletBalancePlatform:
+    'BuyPower float, commission balance, and transfer top-ups stay platform-wide and are not split by audience.',
   excludeInternalTest:
     'When checked, QA/internal test accounts are excluded from Analytics counts. Synced with the top-bar toggle for Super Admin and Finance.',
   excludeRefundedOriginals:

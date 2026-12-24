@@ -23,7 +23,8 @@ export function useDashboardOverview(
 ): UseDashboardOverviewResult {
   const { admin } = useAdminAuth();
   const { refreshKey } = useAdminAnalytics();
-  const { months = 6, recentLimit = 5, userId } = params;
+  const { months = 6, recentLimit = 5, userId, audiences } = params;
+  const audiencesKey = (audiences ?? []).join(',');
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -42,8 +43,8 @@ export function useDashboardOverview(
 
       try {
         const overview = getAdminDemoMode()
-          ? getMockDashboardOverview(admin, { months, recentLimit, userId })
-          : await getDashboardOverview({ months, recentLimit, userId });
+          ? getMockDashboardOverview(admin, { months, recentLimit, userId, audiences })
+          : await getDashboardOverview({ months, recentLimit, userId, audiences });
         if (!mountedRef.current) return;
         setData(overview);
         setError(null);
@@ -57,7 +58,7 @@ export function useDashboardOverview(
         else setIsLoading(false);
       }
     },
-    [admin, months, recentLimit, userId, refreshKey]
+    [admin, months, recentLimit, userId, audiencesKey, audiences, refreshKey]
   );
 
   useEffect(() => {

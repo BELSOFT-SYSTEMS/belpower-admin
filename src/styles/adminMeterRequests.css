@@ -1,0 +1,161 @@
+@import "../app/globals.css";
+@import "./adminShared.css";
+@import "./adminUsers.css";
+@import "./adminModals.css";
+
+.meter_requests_page .meter_requests_intro {
+  margin: 0.35rem 0 1.25rem;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.meter_requests_tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.meter_requests_tab {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.meter_requests_tab.is_active {
+  border-color: #0064ff;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.meter_requests_toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.meter_requests_toolbar_filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.meter_requests_note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.8125rem;
+  color: #374151;
+}
+
+.meter_requests_note textarea {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: #111827;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.meter_requests_note textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.meter_requests_count {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  color: #6b7280;
+}
+
+.meter_request_list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.meter_request_card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  padding: 1rem 1.125rem;
+}
+
+.meter_request_card_top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.meter_request_title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.meter_request_title a {
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.meter_request_title a:hover {
+  text-decoration: underline;
+}
+
+.meter_request_pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.meter_request_meta,
+.meter_request_reason,
+.meter_request_note {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  color: #4b5563;
+  line-height: 1.45;
+}
+
+.meter_request_reason {
+  color: #111827;
+}
+
+.meter_request_actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.meter_request_link {
+  color: #1d4ed8;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 720px) {
+  .meter_request_card_top {
+    flex-direction: column;
+  }
+
+  .meter_request_pills {
+    justify-content: flex-start;
+  }
+}

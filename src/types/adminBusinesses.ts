@@ -71,7 +71,15 @@ export type BusinessDetail = {
     branchName: string | null;
     availableBalance: number;
     balance: number;
+    currency?: string;
     status: string;
+    isFrozen?: boolean;
+    dailyLimit?: number;
+    virtualAccount?: {
+      bankName: string | null;
+      accountName: string | null;
+      accountNumber: string | null;
+    } | null;
   }>;
   users: Array<{
     id: string;

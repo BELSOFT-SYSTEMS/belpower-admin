@@ -56,6 +56,7 @@ export type AdminTransaction = {
   order_id?: string;
   requery_recommended?: boolean;
   requery_reason?: string | null;
+  is_sandbox?: boolean;
   is_refund?: boolean;
   is_cashback?: boolean;
   original_transaction_id?: string | null;

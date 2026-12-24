@@ -37,6 +37,7 @@ type UseAdminTransactionsListOptions = {
   userId?: string;
   partnerId?: string;
   businessId?: string;
+  portalMode?: 'live' | 'sandbox' | 'all';
   limit?: number;
   enabled?: boolean;
 };
@@ -49,6 +50,7 @@ export function useAdminTransactionsList({
   userId,
   partnerId,
   businessId,
+  portalMode,
   limit = 20,
   enabled = true,
 }: UseAdminTransactionsListOptions) {
@@ -80,10 +82,11 @@ export function useAdminTransactionsList({
       userId,
       partnerId,
       businessId,
+      portalMode,
       sort: 'createdAt:desc' as const,
       includeStats: page === 1,
     }),
-    [page, limit, debouncedSearch, typeFilter, statusFilter, userId, partnerId, businessId]
+    [page, limit, debouncedSearch, typeFilter, statusFilter, userId, partnerId, businessId, portalMode]
   );
 
   const refresh = useCallback(async () => {

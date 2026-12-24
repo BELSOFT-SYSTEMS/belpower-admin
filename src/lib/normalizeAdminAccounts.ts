@@ -113,6 +113,9 @@ export function normalizeAdminAccount(raw: RawRecord): AdminAccount {
     last_login: lastLoginAt ? formatAdminDateTime(lastLoginAt) : 'Never',
     created_by: createdBy,
     email_verified: Boolean(pick(raw, 'emailVerified', 'email_verified')),
+    two_factor_enabled: Boolean(
+      pick(raw, 'twoFactorEnabled', 'two_factor_enabled')
+    ),
     all_access: Boolean(pick(raw, 'allAccess', 'all_access')),
     permissions: (pick<string[]>(raw, 'permissions', 'permissions') ?? undefined) as
       | string[]

@@ -34,6 +34,7 @@ export function mapApiTransactionListItem(tx: ApiTransactionListItem): AdminTran
     payment_method: tx.paymentMethod ?? undefined,
     requery_recommended: tx.requeryRecommended ?? false,
     requery_reason: tx.requeryReason ?? undefined,
+    is_sandbox: tx.isSandbox ?? false,
     is_refund: tx.isRefund ?? false,
     is_cashback: tx.isCashback ?? false,
     original_transaction_id: tx.originalTransactionId ?? undefined,

@@ -130,6 +130,11 @@ export function AdminTransactionRow({
                 Internal test
               </span>
             )}
+            {tx.is_sandbox && (
+              <span className="pill pill_sandbox" title="Sandbox / test API purchase">
+                Sandbox
+              </span>
+            )}
           </span>
           <span className={`admin_txn_date${scheduled ? ' admin_txn_date_scheduled' : ''}`}>
             {getTransactionListDate(tx)}

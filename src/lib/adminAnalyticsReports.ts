@@ -21,6 +21,7 @@ type AnalyticsQueryParams = {
   startDate?: string;
   endDate?: string;
   scope?: Partial<AnalyticsScopeFlags>;
+  pack?: 'all';
 };
 
 function getErrorMessage(body: ApiEnvelope<unknown>, fallback: string): string {
@@ -71,10 +72,18 @@ function buildQuery(params: AnalyticsQueryParams) {
   const scope = params.scope;
   if (scope) {
     if (scope.includeDeletedUsers) q.set('includeDeletedUsers', 'true');
-    if (scope.includePartners) q.set('includePartners', 'true');
-    if (scope.includeBusinesses) q.set('includeBusinesses', 'true');
+    q.set('includeUsers', scope.includeUsers === false ? 'false' : 'true');
+    q.set('includePartners', scope.includePartners === false ? 'false' : 'true');
+    q.set('includeBusinesses', scope.includeBusinesses === false ? 'false' : 'true');
+    const audiences = [
+      scope.includeUsers !== false ? 'users' : null,
+      scope.includePartners !== false ? 'partners' : null,
+      scope.includeBusinesses !== false ? 'business' : null,
+    ].filter(Boolean);
+    if (audiences.length) q.set('audiences', audiences.join(','));
     if (scope.excludeRefundedOriginals) q.set('excludeRefundedOriginals', 'true');
   }
+  if (params.pack === 'all') q.set('pack', 'all');
   const s = q.toString();
   return s ? `?${s}` : '';
 }

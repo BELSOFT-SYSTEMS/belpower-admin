@@ -122,6 +122,8 @@ export type ApiTransactionListItem = {
   paymentMethod?: string | null;
   requeryRecommended?: boolean;
   requeryReason?: string | null;
+  isSandbox?: boolean;
+  partnerApiMode?: string | null;
   isRefund?: boolean;
   isCashback?: boolean;
   originalTransactionId?: string | null;
@@ -158,6 +160,7 @@ export type TransactionsListParams = {
   userId?: string;
   partnerId?: string;
   businessId?: string;
+  portalMode?: 'live' | 'sandbox' | 'all';
   paymentMethod?: string;
   walletActivity?: boolean;
   sort?: string;

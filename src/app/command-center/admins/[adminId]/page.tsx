@@ -21,6 +21,9 @@ import { AdminConfirmModal } from '@/components/admin/admins/AdminConfirmModal';
 import { AdminPermissionsPanel } from '@/components/admin/admins/AdminPermissionsPanel';
 import { AdminActivityDetailModal } from '@/components/admin/admins/AdminActivityDetailModal';
 import { AdminManagementGate } from '@/components/admin/admins/AdminManagementGate';
+import { AdminSessionsPanel } from '@/components/admin/admins/AdminSessionsPanel';
+import { AdminTwoFactorPanel } from '@/components/admin/admins/AdminTwoFactorPanel';
+import Link from 'next/link';
 import { AdminTabs } from '@/components/admin/ui/AdminTabs';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { useAdminDetail } from '@/hooks/useAdminDetail';
@@ -85,6 +88,8 @@ export default function AdminDetailPage() {
       { id: 'overview', label: 'Overview' },
       { id: 'activity', label: 'Activity', badge: logs.length },
       { id: 'permissions', label: 'Permissions' },
+      { id: 'sessions', label: 'Sessions' },
+      { id: 'security', label: '2FA' },
     ],
     [logs.length]
   );
@@ -378,6 +383,16 @@ export default function AdminDetailPage() {
                       : `${admin.permissions?.length ?? 0} permissions`}
                   </span>
                 </div>
+                <div className="overview_field">
+                  <span className="overview_label">Two-factor auth</span>
+                  <span className="overview_value">
+                    {admin.two_factor_enabled ? (
+                      <span className="pill pill_active">Enabled</span>
+                    ) : (
+                      <span className="pill pill_pending">Not enabled</span>
+                    )}
+                  </span>
+                </div>
               </div>
             </div>
           )}
@@ -448,7 +463,27 @@ export default function AdminDetailPage() {
           {activeTab === 'permissions' && (
             <div className="tab_panel">
               <h2 className="overview_section_title">Permissions</h2>
+              <p className="activity_log_hint">
+                Role defaults are listed in the{' '}
+                <Link href="/command-center/admins/permissions">permissions matrix</Link>.
+              </p>
               <AdminPermissionsPanel admin={admin} />
+            </div>
+          )}
+
+          {activeTab === 'sessions' && (
+            <div className="tab_panel">
+              <AdminSessionsPanel adminId={admin.id} />
+            </div>
+          )}
+
+          {activeTab === 'security' && (
+            <div className="tab_panel">
+              <AdminTwoFactorPanel
+                enabled={Boolean(admin.two_factor_enabled)}
+                isOwnAccount={actor?.id === admin.id}
+                onEnabled={() => void refresh()}
+              />
             </div>
           )}
         </div>

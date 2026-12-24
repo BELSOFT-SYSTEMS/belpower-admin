@@ -1,5 +1,8 @@
+export type AnalyticsAudience = 'users' | 'partners' | 'business';
+
 export type AnalyticsScopeFlags = {
   includeDeletedUsers: boolean;
+  includeUsers: boolean;
   includePartners: boolean;
   includeBusinesses: boolean;
   excludeRefundedOriginals: boolean;
@@ -55,6 +58,16 @@ export type RefundedOriginalsKpi = {
   gmv: number;
 };
 
+export type AnalyticsAudienceBreakdown = {
+  audience: AnalyticsAudience;
+  completedPurchases: number;
+  feeBearingGmv: number;
+  serviceCharges: number;
+  totalAccounts: number;
+  newAccounts: number;
+  activeAccounts: number;
+};
+
 export type AnalyticsMonthlyRow = {
   month: string;
   txs: number;
@@ -74,18 +87,45 @@ export type AnalyticsMonthlyRow = {
   };
 };
 
+export type AnalyticsChartPoint = {
+  month: string;
+  value: number;
+  total?: number;
+  users?: number;
+  partners?: number;
+  business?: number;
+};
+
+export type AnalyticsGrowthPoint = {
+  month: string;
+  newUsers: number;
+  cumulativeUsers: number;
+  users?: number;
+  partners?: number;
+  business?: number;
+  usersCumulative?: number;
+  partnersCumulative?: number;
+  businessCumulative?: number;
+};
+
 export type AnalyticsReport = {
   period: { start: string; end: string };
   scope: {
     includeDeletedUsers?: boolean;
+    includeUsers?: boolean;
     includePartners?: boolean;
     includeBusinesses?: boolean;
     excludeRefundedOriginals?: boolean;
     excludeInternalTest?: boolean;
+    excludeUsers?: boolean;
     excludePartners: boolean;
     excludeBusinesses: boolean;
     excludeDeletedUsers: boolean;
     includeGuests?: boolean;
+    audiences?: AnalyticsAudience[];
+    audienceSlug?: string;
+    combined?: boolean;
+    growthLabel?: string;
     note?: string;
   };
   filters?: {
@@ -105,16 +145,20 @@ export type AnalyticsReport = {
     totalUsers: { value: number };
     newUsers: { value: number };
     activeBuyers: { value: number };
+    audienceBreakdown?: AnalyticsAudienceBreakdown[];
   };
   charts: {
-    feeGmvByMonth: { month: string; value: number }[];
+    splitByAudience?: boolean;
+    selectedAudiences?: AnalyticsAudience[];
+    growthLabel?: string;
+    feeGmvByMonth: AnalyticsChartPoint[];
     combinedProfitByMonth: { month: string; value: number }[];
-    purchasesByMonth: { month: string; value: number }[];
+    purchasesByMonth: AnalyticsChartPoint[];
     scVsCommissionByMonth: { month: string; sc: number; commission: number }[];
-    transactionVolumeByMonth: { month: string; value: number }[];
+    transactionVolumeByMonth: AnalyticsChartPoint[];
     profitMix: { key: string; label: string; value: number }[];
     paymentForMix: { paymentFor: string; count: number; gmv: number }[];
-    userGrowth: { month: string; newUsers: number; cumulativeUsers: number }[];
+    userGrowth: AnalyticsGrowthPoint[];
   };
   monthly: AnalyticsMonthlyRow[];
   ledger: {
@@ -136,7 +180,8 @@ export type AnalyticsReport = {
 
 export const DEFAULT_ANALYTICS_SCOPE: AnalyticsScopeFlags = {
   includeDeletedUsers: false,
-  includePartners: false,
-  includeBusinesses: false,
+  includeUsers: true,
+  includePartners: true,
+  includeBusinesses: true,
   excludeRefundedOriginals: false,
 };

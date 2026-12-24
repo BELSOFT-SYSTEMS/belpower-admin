@@ -1,69 +1,197 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ProtectedRoute } from '@/components/admin/ProtectedRoute';
+import { AdminDropdown } from '@/components/admin/ui/AdminDropdown';
+import { useAdminAuth } from '@/context/AdminAuthContext';
 import {
   listMeterOwnershipClaims,
   listPrimaryMeterChangeRequests,
   updateMeterOwnershipClaimStatus,
   updatePrimaryMeterChangeStatus,
 } from '@/lib/adminMeterOwnership';
-import '@/styles/adminShared.css';
+import { formatRecordAdminDateTime } from '@/utils/formatAdminDate';
+import '@/styles/adminMeterRequests.css';
 
 type Tab = 'primary' | 'claims';
 
+type PrimaryMeterUser = {
+  id?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  status?: string;
+};
+
+type PrimaryMeterRequestRow = {
+  id: string;
+  status: string;
+  reason?: string;
+  old_meter_number?: string | null;
+  new_meter_number?: string;
+  new_disco?: string;
+  new_vend_type?: string;
+  eligible?: boolean;
+  eligibility_days?: number;
+  purchase_count?: number;
+  admin_note?: string | null;
+  created_at?: string;
+  createdAt?: string;
+  user?: PrimaryMeterUser | null;
+};
+
+type ClaimUser = {
+  id?: string;
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  phone?: string;
+};
+
+type MeterOwnershipClaimRow = {
+  id: string;
+  status: string;
+  claim_type?: string;
+  meter_number?: string;
+  disco?: string | null;
+  ocr_score?: number | string | null;
+  attempt_count?: number;
+  document_url?: string | null;
+  admin_note?: string | null;
+  belpower_user_id?: string | null;
+  created_at?: string;
+  createdAt?: string;
+  belpowerUser?: ClaimUser | null;
+};
+
+const PAGE_SIZE = 20;
+
+const PRIMARY_STATUS_OPTIONS = [
+  { value: '', label: 'All statuses' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'in_review', label: 'In review' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+const CLAIM_STATUS_OPTIONS = [
+  { value: '', label: 'All statuses' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'otp_verified', label: 'OTP verified' },
+  { value: 'claim_auto_verified', label: 'Auto verified' },
+  { value: 'needs_support', label: 'Needs support' },
+  { value: 'merged', label: 'Merged' },
+  { value: 'overturned', label: 'Overturned' },
+  { value: 'rejected', label: 'Rejected' },
+];
+
+const OPEN_CLAIM_STATUSES = new Set([
+  'pending',
+  'otp_verified',
+  'claim_auto_verified',
+  'needs_support',
+]);
+
+function statusPillClass(status: string): string {
+  if (['approved', 'merged', 'claim_auto_verified', 'otp_verified'].includes(status)) {
+    return 'pill pill_success';
+  }
+  if (['rejected', 'cancelled', 'overturned'].includes(status)) {
+    return 'pill pill_failed';
+  }
+  if (status === 'in_review' || status === 'needs_support') {
+    return 'pill pill_requery';
+  }
+  return 'pill pill_pending';
+}
+
+function formatStatusLabel(status: string): string {
+  return status.replace(/_/g, ' ');
+}
+
+function claimUserName(row: MeterOwnershipClaimRow): string {
+  const user = row.belpowerUser;
+  const name = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
+  return name || user?.email || row.belpower_user_id || 'Unknown user';
+}
+
+function claimUserId(row: MeterOwnershipClaimRow): string | null {
+  return row.belpowerUser?.id || row.belpower_user_id || null;
+}
+
 function MeterRequestsContent() {
+  const { canAccess } = useAdminAuth();
+  const canVerify = canAccess('meters.verify');
+
   const [tab, setTab] = useState<Tab>('primary');
-  const [status, setStatus] = useState('');
-  const [rows, setRows] = useState<any[]>([]);
+  const [status, setStatus] = useState('pending');
+  const [page, setPage] = useState(1);
+  const [primaryRows, setPrimaryRows] = useState<PrimaryMeterRequestRow[]>([]);
+  const [claimRows, setClaimRows] = useState<MeterOwnershipClaimRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE) || 1), [total]);
+  const statusOptions = tab === 'primary' ? PRIMARY_STATUS_OPTIONS : CLAIM_STATUS_OPTIONS;
+
   const load = useCallback(async () => {
+    if (!canVerify) return;
     setLoading(true);
+    setError(null);
     try {
+      const offset = (page - 1) * PAGE_SIZE;
       if (tab === 'primary') {
         const res = await listPrimaryMeterChangeRequests({
           status: status || undefined,
-          limit: 50,
+          limit: PAGE_SIZE,
+          offset,
         });
-        const data = (res as any).data || [];
-        setRows(Array.isArray(data) ? data : []);
-        setTotal((res as any).total || data.length || 0);
+        const data = Array.isArray(res.data) ? (res.data as PrimaryMeterRequestRow[]) : [];
+        setPrimaryRows(data);
+        setClaimRows([]);
+        setTotal(Number(res.total ?? data.length ?? 0));
       } else {
         const res = await listMeterOwnershipClaims({
           status: status || undefined,
-          limit: 50,
+          limit: PAGE_SIZE,
+          offset,
         });
-        const data = (res as any).data || [];
-        setRows(Array.isArray(data) ? data : []);
-        setTotal((res as any).total || data.length || 0);
+        const data = Array.isArray(res.data) ? (res.data as MeterOwnershipClaimRow[]) : [];
+        setClaimRows(data);
+        setPrimaryRows([]);
+        setTotal(Number(res.total ?? data.length ?? 0));
       }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to load');
-      setRows([]);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load meter requests';
+      setError(message);
+      setPrimaryRows([]);
+      setClaimRows([]);
       setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [tab, status]);
+  }, [canVerify, tab, status, page]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const actPrimary = async (id: string, next: string) => {
     setBusyId(id);
     try {
       await updatePrimaryMeterChangeStatus(id, { status: next, admin_note: note || undefined });
-      toast.success(`Marked ${next}`);
+      toast.success(`Marked ${formatStatusLabel(next)}`);
       setNote('');
       await load();
-    } catch (err: any) {
-      toast.error(err?.message || 'Update failed');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Update failed');
     } finally {
       setBusyId(null);
     }
@@ -73,199 +201,297 @@ function MeterRequestsContent() {
     setBusyId(id);
     try {
       await updateMeterOwnershipClaimStatus(id, { status: next, admin_note: note || undefined });
-      toast.success(`Claim ${next}`);
+      toast.success(`Claim ${formatStatusLabel(next)}`);
       setNote('');
       await load();
-    } catch (err: any) {
-      toast.error(err?.message || 'Update failed');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Update failed');
     } finally {
       setBusyId(null);
     }
   };
 
-  return (
-    <div className="admin_page">
-      <div className="admin_page_header">
+  if (!canVerify) {
+    return (
+      <div className="users_page meter_requests_page">
         <h1>Meter requests</h1>
-        <p>Primary meter changes (90-day gate) and Hycess ownership claims.</p>
+        <p className="empty_fallback">You do not have permission to review meter requests.</p>
       </div>
+    );
+  }
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+  const rowsEmpty = tab === 'primary' ? primaryRows.length === 0 : claimRows.length === 0;
+
+  return (
+    <div className="users_page meter_requests_page">
+      <h1>Meter requests</h1>
+      <p className="meter_requests_intro">
+        Review primary meter changes after the 90-day purchase gate, and ownership claims that need
+        support.
+      </p>
+
+      <div className="meter_requests_tabs" role="tablist" aria-label="Meter request type">
         <button
           type="button"
-          className={`admin_btn ${tab === 'primary' ? 'admin_btn_primary' : ''}`}
-          onClick={() => setTab('primary')}
+          className={`meter_requests_tab${tab === 'primary' ? ' is_active' : ''}`}
+          onClick={() => {
+            setTab('primary');
+            setPage(1);
+          }}
         >
           Primary meter changes
         </button>
         <button
           type="button"
-          className={`admin_btn ${tab === 'claims' ? 'admin_btn_primary' : ''}`}
-          onClick={() => setTab('claims')}
+          className={`meter_requests_tab${tab === 'claims' ? ' is_active' : ''}`}
+          onClick={() => {
+            setTab('claims');
+            setPage(1);
+          }}
         >
           Ownership claims
         </button>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          {tab === 'primary' ? (
-            <>
-              <option value="pending">Pending</option>
-              <option value="in_review">In review</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </>
-          ) : (
-            <>
-              <option value="pending">Pending</option>
-              <option value="claim_auto_verified">Auto verified</option>
-              <option value="needs_support">Needs support</option>
-              <option value="merged">Merged</option>
-              <option value="overturned">Overturned</option>
-              <option value="rejected">Rejected</option>
-            </>
-          )}
-        </select>
-        <button type="button" className="admin_btn" onClick={load} disabled={loading}>
+      </div>
+
+      <div className="meter_requests_toolbar">
+        <div className="meter_requests_toolbar_filters">
+          <AdminDropdown
+            variant="filter"
+            value={status}
+            onChange={(next) => {
+              setStatus(next);
+              setPage(1);
+            }}
+            aria-label="Filter by status"
+            options={statusOptions}
+          />
+        </div>
+        <button type="button" className="btn_secondary" onClick={() => void load()} disabled={loading}>
           Refresh
         </button>
       </div>
 
-      <label style={{ display: 'block', marginBottom: 12 }}>
+      <label className="meter_requests_note">
         Admin note (optional)
-        <input
+        <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          style={{ width: '100%', marginTop: 4 }}
-          placeholder="Note for user / audit"
+          placeholder="Note for the user and audit trail"
         />
       </label>
 
-      <p style={{ marginBottom: 8 }}>
+      <p className="meter_requests_count">
         {total} item{total === 1 ? '' : 's'}
+        {status ? ` · ${formatStatusLabel(status)}` : ''}
       </p>
 
       {loading ? (
-        <p>Loading…</p>
-      ) : rows.length === 0 ? (
-        <p>No rows</p>
-      ) : (
-        <div style={{ display: 'grid', gap: 12 }}>
-          {rows.map((row) => (
-            <div
-              key={row.id}
-              style={{
-                border: '1px solid #e5e7eb',
-                borderRadius: 8,
-                padding: 12,
-                background: '#fff',
-              }}
-            >
-              {tab === 'primary' ? (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <strong>
-                      {row.user?.name || row.user?.email || row.user_id} → {row.new_meter_number}
-                    </strong>
-                    <span>
-                      {row.status}
-                      {row.eligible ? ' · eligible' : ' · not eligible'}
+        <div className="users_page_loading">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+          <p>Loading meter requests…</p>
+        </div>
+      ) : error ? (
+        <div className="users_page_error">
+          <p>{error}</p>
+          <button type="button" className="users_page_retry" onClick={() => void load()}>
+            Try again
+          </button>
+        </div>
+      ) : rowsEmpty ? (
+        <p className="empty_fallback">No meter requests match this filter.</p>
+      ) : tab === 'primary' ? (
+        <div className="meter_request_list">
+          {primaryRows.map((row) => {
+            const userId = row.user?.id;
+            const userLabel = row.user?.name || row.user?.email || 'Unknown user';
+            const canAct = row.status === 'pending' || row.status === 'in_review';
+            return (
+              <article key={row.id} className="meter_request_card">
+                <div className="meter_request_card_top">
+                  <p className="meter_request_title">
+                    {userId ? (
+                      <Link href={`/command-center/users/${userId}`}>{userLabel}</Link>
+                    ) : (
+                      userLabel
+                    )}
+                    {' → '}
+                    {row.new_meter_number || 'New meter'}
+                  </p>
+                  <div className="meter_request_pills">
+                    <span className={statusPillClass(row.status)}>{formatStatusLabel(row.status)}</span>
+                    <span className={row.eligible ? 'pill pill_success' : 'pill pill_pending'}>
+                      {row.eligible ? 'Eligible' : 'Not eligible'}
                     </span>
                   </div>
-                  <p style={{ margin: '8px 0', fontSize: 14 }}>
-                    {row.old_meter_number || 'n/a'} → {row.new_meter_number} ({row.new_disco}/
-                    {row.new_vend_type}) · {row.eligibility_days}/90 days · {row.purchase_count}{' '}
-                    purchases
-                  </p>
-                  <p style={{ fontSize: 13, color: '#4b5563' }}>{row.reason}</p>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                </div>
+                <p className="meter_request_meta">
+                  {row.user?.email || 'No email'} · {row.old_meter_number || 'No previous meter'} →{' '}
+                  {row.new_meter_number} ({row.new_disco}/{row.new_vend_type}) ·{' '}
+                  {row.eligibility_days ?? 0}/90 days · {row.purchase_count ?? 0} purchases ·{' '}
+                  {formatRecordAdminDateTime(row, 'createdAt', 'created_at')}
+                </p>
+                {row.reason ? <p className="meter_request_reason">{row.reason}</p> : null}
+                {row.admin_note ? <p className="meter_request_note">Note: {row.admin_note}</p> : null}
+                {canAct ? (
+                  <div className="meter_request_actions">
                     {row.status === 'pending' ? (
                       <button
                         type="button"
-                        className="admin_btn"
+                        className="btn_secondary"
                         disabled={busyId === row.id}
-                        onClick={() => actPrimary(row.id, 'in_review')}
+                        onClick={() => void actPrimary(row.id, 'in_review')}
                       >
-                        In review
+                        Mark in review
                       </button>
                     ) : null}
-                    {row.status === 'pending' || row.status === 'in_review' ? (
-                      <>
-                        <button
-                          type="button"
-                          className="admin_btn admin_btn_primary"
-                          disabled={busyId === row.id || !row.eligible}
-                          title={
-                            row.eligible
-                              ? 'Approve and swap primary'
-                              : 'Cannot approve until 90-day eligible'
-                          }
-                          onClick={() => actPrimary(row.id, 'approved')}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="admin_btn"
-                          disabled={busyId === row.id}
-                          onClick={() => actPrimary(row.id, 'rejected')}
-                        >
-                          Reject
-                        </button>
-                      </>
+                    {row.status === 'in_review' ? (
+                      <button
+                        type="button"
+                        className="btn_secondary"
+                        disabled={busyId === row.id}
+                        onClick={() => void actPrimary(row.id, 'pending')}
+                      >
+                        Return to pending
+                      </button>
                     ) : null}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <strong>
-                      {row.claim_type} · {row.meter_number}
-                    </strong>
-                    <span>{row.status}</span>
-                  </div>
-                  <p style={{ margin: '8px 0', fontSize: 14 }}>
-                    User: {row.belpowerUser?.email || row.belpower_user_id || 'n/a'} · score:{' '}
-                    {row.ocr_score ?? 'n/a'} · attempts: {row.attempt_count}
-                  </p>
-                  {row.document_url ? (
-                    <p style={{ fontSize: 13 }}>
-                      <a href={row.document_url} target="_blank" rel="noreferrer">
-                        View document
-                      </a>
-                    </p>
-                  ) : null}
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      className="admin_btn"
-                      disabled={busyId === row.id}
-                      onClick={() => actClaim(row.id, 'claim_auto_verified')}
+                      className="btn_secondary"
+                      disabled={busyId === row.id || !row.eligible}
+                      title={
+                        row.eligible
+                          ? 'Approve and swap the primary meter'
+                          : 'Cannot approve until the 90-day purchase history is met'
+                      }
+                      onClick={() => void actPrimary(row.id, 'approved')}
                     >
-                      Confirm verified
+                      Approve
                     </button>
                     <button
                       type="button"
-                      className="admin_btn"
+                      className="btn_secondary"
                       disabled={busyId === row.id}
-                      onClick={() => actClaim(row.id, 'overturned')}
+                      onClick={() => void actPrimary(row.id, 'rejected')}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="meter_request_list">
+          {claimRows.map((row) => {
+            const userId = claimUserId(row);
+            const userLabel = claimUserName(row);
+            const canAct = OPEN_CLAIM_STATUSES.has(row.status);
+            return (
+              <article key={row.id} className="meter_request_card">
+                <div className="meter_request_card_top">
+                  <p className="meter_request_title">
+                    {formatStatusLabel(row.claim_type || 'claim')} · {row.meter_number || 'Meter'}
+                  </p>
+                  <div className="meter_request_pills">
+                    <span className={statusPillClass(row.status)}>{formatStatusLabel(row.status)}</span>
+                  </div>
+                </div>
+                <p className="meter_request_meta">
+                  {userId ? (
+                    <Link href={`/command-center/users/${userId}`} className="meter_request_link">
+                      {userLabel}
+                    </Link>
+                  ) : (
+                    userLabel
+                  )}
+                  {row.belpowerUser?.email ? ` · ${row.belpowerUser.email}` : ''}
+                  {row.disco ? ` · ${row.disco}` : ''} · score {row.ocr_score ?? 'n/a'} · attempts{' '}
+                  {row.attempt_count ?? 0} · {formatRecordAdminDateTime(row, 'createdAt', 'created_at')}
+                </p>
+                {row.admin_note ? <p className="meter_request_note">Note: {row.admin_note}</p> : null}
+                {row.document_url ? (
+                  <p className="meter_request_meta">
+                    <a
+                      href={row.document_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="meter_request_link"
+                    >
+                      View uploaded document
+                    </a>
+                  </p>
+                ) : null}
+                {canAct ? (
+                  <div className="meter_request_actions">
+                    {row.status !== 'claim_auto_verified' ? (
+                      <button
+                        type="button"
+                        className="btn_secondary"
+                        disabled={busyId === row.id}
+                        onClick={() => void actClaim(row.id, 'claim_auto_verified')}
+                      >
+                        Confirm verified
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn_secondary"
+                      disabled={busyId === row.id}
+                      onClick={() => void actClaim(row.id, 'merged')}
+                    >
+                      Mark merged
+                    </button>
+                    <button
+                      type="button"
+                      className="btn_secondary"
+                      disabled={busyId === row.id}
+                      onClick={() => void actClaim(row.id, 'overturned')}
                     >
                       Overturn
                     </button>
                     <button
                       type="button"
-                      className="admin_btn"
+                      className="btn_secondary"
                       disabled={busyId === row.id}
-                      onClick={() => actClaim(row.id, 'rejected')}
+                      onClick={() => void actClaim(row.id, 'rejected')}
                     >
                       Reject
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-          ))}
+                ) : null}
+              </article>
+            );
+          })}
         </div>
       )}
+
+      {!loading && !error && total > 0 ? (
+        <div className="users_pagination_bar">
+          <p className="users_pagination_meta">
+            Page {page} of {totalPages} · {total.toLocaleString()} requests
+          </p>
+          <div className="pagination_section">
+            <button
+              type="button"
+              className="pagination_btn"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </button>
+            <span className="current btn_active">{page}</span>
+            <button
+              type="button"
+              className="pagination_btn"
+              disabled={page >= totalPages}
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

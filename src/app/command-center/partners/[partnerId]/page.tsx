@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   FaHandshake,
@@ -14,6 +15,7 @@ import {
   FaTimesCircle,
   FaKey,
   FaExchangeAlt,
+  FaBell,
 } from 'react-icons/fa';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -76,7 +78,7 @@ export default function PartnerDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PartnerQuickActionType | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [transactionsTabCount, setTransactionsTabCount] = useState(0);
+  const [transactionsTabCount, setTransactionsTabCount] = useState<number | null>(null);
 
   const refresh = async () => {
     const data = await getPartnerDetail(partnerId);
@@ -108,6 +110,7 @@ export default function PartnerDetailPage() {
     }
 
     load();
+    setTransactionsTabCount(null);
 
     return () => {
       cancelled = true;
@@ -187,6 +190,9 @@ export default function PartnerDetailPage() {
     );
   }
 
+  const displayedTransactionsCount =
+    transactionsTabCount ?? partner.transactionCount ?? 0;
+
   return (
     <PartnerDetailContent
       partner={partner}
@@ -194,7 +200,7 @@ export default function PartnerDetailPage() {
       onTabChange={setActiveTab}
       pendingAction={pendingAction}
       isSubmitting={isSubmitting}
-      transactionsTabCount={transactionsTabCount}
+      transactionsTabCount={displayedTransactionsCount}
       onOpenAction={setPendingAction}
       onCloseAction={() => {
         if (!isSubmitting) setPendingAction(null);
@@ -249,9 +255,11 @@ function PartnerDetailContent({
   const canCreditWallet =
     canAccess('partners.wallet_credit_manual') || quickActions.walletCreditManual;
   const canManage = canAccess('partners.approve') || quickActions.approve;
+  const canNotifyPartner = canAccess('notifications.manage');
   const lowBalanceIndicators = getPartnerLowBalanceIndicators(partner);
   const utilityLowLevel = lowBalanceIndicators.find((item) => item.key === 'utility')?.level;
   const bettingLowLevel = lowBalanceIndicators.find((item) => item.key === 'betting')?.level;
+  const [portalMode, setPortalMode] = useState<'live' | 'sandbox'>('live');
 
   const transactionsTabReturn = useMemo(
     () => buildPartnerDetailReturn(partner.id, displayName, { tab: 'transactions' }),
@@ -273,7 +281,9 @@ function PartnerDetailContent({
     {
       icon: <FaWallet className="text-emerald-500 text-2xl" />,
       label: 'Betting wallet',
-      value: formatPrice(partner.bettingWalletBalance ?? 0),
+      value: `${formatPrice(partner.bettingWalletBalance ?? 0)} · Comm. ${formatPrice(
+        partner.bettingCommissionBalance ?? 0
+      )}`,
       border:
         bettingLowLevel === 'critical'
           ? 'partner_wallet_critical'
@@ -480,6 +490,14 @@ function PartnerDetailContent({
             ))}
           </div>
         </div>
+        {canNotifyPartner ? (
+          <Link
+            href={`/command-center/notifications?recipient=partners&partnerId=${encodeURIComponent(partner.id)}`}
+            className="security_action_btn action_message"
+          >
+            <FaBell /> Notify partner
+          </Link>
+        ) : null}
       </header>
 
       {lowBalanceIndicators.length > 0 ? (
@@ -612,6 +630,12 @@ function PartnerDetailContent({
                   </span>
                 </div>
                 <div className="overview_field">
+                  <span className="overview_label">Betting commission</span>
+                  <span className="overview_value">
+                    {formatPrice(partner.bettingCommissionBalance ?? 0)}
+                  </span>
+                </div>
+                <div className="overview_field">
                   <span className="overview_label">Transactions</span>
                   <span className="overview_value">{transactionsTabCount}</span>
                 </div>
@@ -720,13 +744,32 @@ function PartnerDetailContent({
         {activeTab === 'transactions' ? (
           <div className="tab_panel user_txn_tab_panel">
             <p className="tab_hint">
-              Live partner purchase history with search, filters, flagged review, and requery actions.
+              {portalMode === 'sandbox'
+                ? 'Sandbox partner purchases from test API keys. These do not debit live wallets.'
+                : 'Live partner purchase history with search, filters, flagged review, and requery actions.'}
             </p>
+            <div className="partner_portal_mode_toggle" role="group" aria-label="Partner transaction mode">
+              <button
+                type="button"
+                className={portalMode === 'live' ? 'is_active' : ''}
+                onClick={() => setPortalMode('live')}
+              >
+                Live
+              </button>
+              <button
+                type="button"
+                className={portalMode === 'sandbox' ? 'is_active' : ''}
+                onClick={() => setPortalMode('sandbox')}
+              >
+                Sandbox
+              </button>
+            </div>
             <AdminTransactionsListPanel
               partnerId={partner.id}
+              portalMode={portalMode}
               showUser={false}
               enabled
-              listTitle="Partner transactions"
+              listTitle={portalMode === 'sandbox' ? 'Sandbox transactions' : 'Live transactions'}
               searchPlaceholder="Search reference, order ID, provider…"
               className="user_txn_tab_panel"
               detailReturnContext={transactionsTabReturn}
@@ -750,8 +793,9 @@ function PartnerDetailContent({
         {activeTab === 'wallet-credit' && canCreditWallet ? (
           <div className="tab_panel partner_wallet_credit_tab">
             <p className="tab_hint partner_wallet_credit_tab_hint">
-              Wallet balance is shown in the stats above. Review pending deposit requests on the left
-              or credit the wallet manually on the right after verifying a bank transfer.
+              Wallet balance is shown in the stats above. Review pending, approved, and rejected
+              deposit requests on the left, or credit the wallet manually on the right after
+              verifying a bank transfer.
             </p>
             <div className="partner_wallet_credit_grid">
               <PartnerDepositRequestsPanel partnerId={partner.id} onUpdated={onRefresh} />

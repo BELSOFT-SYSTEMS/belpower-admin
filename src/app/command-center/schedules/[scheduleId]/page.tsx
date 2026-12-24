@@ -11,6 +11,7 @@ import '@/styles/adminShared.css';
 import { AdminConfirmModal } from '@/components/admin/admins/AdminConfirmModal';
 import { AdminCriticalAlert } from '@/components/admin/ui/AdminCriticalAlert';
 import { useAdminAuth } from '@/context/AdminAuthContext';
+import { canManageScheduleActions } from '@/utils/adminScheduleActions';
 import {
   cancelAdminSchedule,
   getScheduleDetail,
@@ -37,7 +38,8 @@ export default function ScheduleDetailPage({
 }) {
   const { scheduleId } = use(params);
   const router = useRouter();
-  const { canAccess } = useAdminAuth();
+  const { admin, canAccess } = useAdminAuth();
+  const canManageActions = canManageScheduleActions(admin);
 
   const [schedule, setSchedule] = useState<AdminBillSchedule | null>(null);
   const [history, setHistory] = useState<ScheduleHistoryItem[]>([]);
@@ -132,6 +134,7 @@ export default function ScheduleDetailPage({
         <Link href="/command-center/schedules" className="admin_back_link">
           <FaArrowLeft /> Back to schedules
         </Link>
+        {canManageActions ? (
         <div className="admin_page_header_actions">
           {schedule.status === 'active' && (
             <button type="button" className="btn_secondary" onClick={() => setPendingAction('pause')}>
@@ -153,6 +156,7 @@ export default function ScheduleDetailPage({
             </button>
           )}
         </div>
+        ) : null}
       </div>
 
       <div className="admin_detail_header">

@@ -390,6 +390,7 @@ export default function TransactionDetailPage() {
               {showInternalTestBadge && detail.user.isInternalTestAccount && (
                 <span className="pill pill_internal_test">Internal test</span>
               )}
+              {detail.isSandbox ? <span className="pill pill_sandbox">Sandbox</span> : null}
             </div>
           </div>
           <div className="detail_header_right">

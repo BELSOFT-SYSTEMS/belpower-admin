@@ -17,6 +17,97 @@
   color: #000;
 }
 
+.admins_page_header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.admins_page_header h1 {
+  margin-bottom: 0;
+}
+
+.admins_page_links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.admins_page_links a {
+  color: #0064ff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin_two_factor_setup,
+.admin_two_factor_backup {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.admin_two_factor_qr {
+  width: 180px;
+  height: 180px;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.admin_two_factor_label {
+  font-size: 0.8125rem;
+  color: #4b5563;
+}
+
+.admin_two_factor_input {
+  width: 12rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.admin_two_factor_backup ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.admin_permissions_matrix_roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.admin_permissions_matrix_role_card {
+  padding: 0.85rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.625rem;
+  background: #f9fafb;
+}
+
+.admin_permissions_matrix_role_card p {
+  margin: 0.35rem 0;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.admin_permissions_matrix_scroll {
+  overflow-x: auto;
+}
+
+.admin_permissions_matrix_group td {
+  background: #eff6ff;
+  font-weight: 600;
+  color: #000041;
+}
+
 .admins_page .stats_section {
   display: grid;
   grid-template-columns: repeat(1, 1fr);

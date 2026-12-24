@@ -254,7 +254,13 @@ export default function AdminsPage() {
   return (
     <AdminManagementGate>
       <div className="admins_page">
-        <h1>Admin Management</h1>
+        <div className="admins_page_header">
+          <h1>Admin Management</h1>
+          <div className="admins_page_links">
+            <Link href="/command-center/admins/sessions">Staff sessions</Link>
+            <Link href="/command-center/admins/permissions">Permissions matrix</Link>
+          </div>
+        </div>
 
         {banner && (
           <div className="settings_banner settings_banner_success" role="status">

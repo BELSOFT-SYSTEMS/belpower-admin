@@ -18,6 +18,7 @@ import type {
   NotificationStats,
   NotificationTemplate,
   SendNotificationPayload,
+  SendPartnerNotificationPayload,
   SentNotification,
 } from '@/types/adminNotifications';
 
@@ -64,6 +65,16 @@ export type NotificationUserOption = {
   first_name: string;
   last_name: string;
   email: string;
+};
+
+export type NotificationPartnerOption = {
+  id: string;
+  agent_full_name: string;
+  trading_name: string | null;
+  business_name: string;
+  email: string;
+  display_name: string;
+  notify_news_updates: boolean;
 };
 
 export type AudienceEstimate = {
@@ -144,6 +155,13 @@ export type CampaignEmailStats = {
   attempted: number;
   delivered: number;
   failed: number;
+  skipped_preference?: number;
+};
+
+export type CampaignInAppStats = {
+  attempted: number;
+  delivered: number;
+  failed: number;
 };
 
 export async function sendNotificationCampaign(
@@ -184,6 +202,104 @@ export async function sendNotificationCampaign(
     email: body.data?.email ?? null,
     message: body.message ?? 'Notification sent',
   };
+}
+
+export async function estimatePartnerNotificationAudience(
+  payload: Pick<SendPartnerNotificationPayload, 'audience' | 'partner_id' | 'partner_ids'>
+): Promise<AudienceEstimate> {
+  const res = await fetch(`${ADMIN_API_BASE}/notifications/partners/estimate`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({
+      audience: payload.audience,
+      partner_id: payload.partner_id,
+      partner_ids: payload.partner_ids,
+    }),
+  });
+  const body = await handleAdminResponse<AudienceEstimate>(
+    res,
+    'Failed to estimate partner audience'
+  );
+  return {
+    count: Number(body.data?.count ?? 0),
+    label: String(body.data?.label ?? 'No partner audience selected'),
+  };
+}
+
+export async function sendPartnerNotificationCampaign(
+  payload: SendPartnerNotificationPayload
+): Promise<{
+  broadcast: SentNotification;
+  notifications_sent: number;
+  in_app: CampaignInAppStats | null;
+  push: CampaignPushStats | null;
+  email: CampaignEmailStats | null;
+  message: string;
+}> {
+  const res = await fetch(`${ADMIN_API_BASE}/notifications/partners/campaign`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify(payload),
+  });
+  const body = await handleAdminResponse<{
+    broadcast?: Record<string, unknown>;
+    notifications_sent?: number;
+    in_app?: CampaignInAppStats | null;
+    push?: CampaignPushStats | null;
+    email?: CampaignEmailStats | null;
+  }>(res, 'Failed to send partner notification');
+
+  const broadcastRaw = body.data?.broadcast ?? {};
+  return {
+    broadcast: normalizeSentNotification({
+      ...broadcastRaw,
+      sent_by: 'You',
+    }),
+    notifications_sent: Number(body.data?.notifications_sent ?? 0),
+    in_app: body.data?.in_app ?? null,
+    push: body.data?.push ?? null,
+    email: body.data?.email ?? null,
+    message: body.message ?? 'Partner notification sent',
+  };
+}
+
+export async function searchNotificationPartners(
+  search: string,
+  limit = 20
+): Promise<NotificationPartnerOption[]> {
+  const query = new URLSearchParams({
+    limit: String(limit),
+  });
+  if (search.trim()) {
+    query.set('search', search.trim());
+  }
+
+  const res = await fetch(`${ADMIN_API_BASE}/notifications/partners?${query}`, {
+    headers: adminHeaders(),
+    cache: 'no-store',
+  });
+  const body = await handleAdminResponse<{ partners?: Record<string, unknown>[] }>(
+    res,
+    'Failed to search partners'
+  );
+
+  return (body.data?.partners ?? []).map((partner) => {
+    const tradingName = partner.trading_name ? String(partner.trading_name) : null;
+    const businessName = String(partner.business_name ?? '');
+    const agentName = String(partner.agent_full_name ?? '');
+    const email = String(partner.email ?? '');
+    return {
+      id: String(partner.id ?? ''),
+      agent_full_name: agentName,
+      trading_name: tradingName,
+      business_name: businessName,
+      email,
+      display_name: String(
+        partner.display_name ?? tradingName ?? businessName ?? agentName ?? email
+      ),
+      notify_news_updates: partner.notify_news_updates !== false,
+    };
+  });
 }
 
 export async function getNotificationHistory(params: {
