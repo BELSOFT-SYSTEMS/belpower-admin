@@ -92,7 +92,7 @@ export function BusinessWalletsPanel({ business }: { business: BusinessDetail })
   );
 
   return (
-    <section className="detail_panel business_wallets_panel">
+    <section className="detail_panel overview_account_panel business_wallets_panel">
       <div className="business_wallets_header">
         <div>
           <h2 className="overview_section_title">Wallets</h2>

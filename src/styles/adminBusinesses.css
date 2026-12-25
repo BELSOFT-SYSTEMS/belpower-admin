@@ -1,6 +1,11 @@
 .business_wallets_panel {
   background: linear-gradient(180deg, #f8fbff 0%, #ffffff 55%);
   border: 1px solid #dbe4ff;
+  padding: 1.25rem;
+}
+
+.business_wallets_panel .overview_section_title {
+  margin-bottom: 0.25rem;
 }
 
 .business_wallets_header {
