@@ -4,54 +4,59 @@ function hoursAgo(hours: number): string {
   return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 }
 
+function mockDisco(
+  discoId: string,
+  discoName: string,
+  serviceType: string,
+  options: Partial<DiscoStatusRecord> = {}
+): DiscoStatusRecord {
+  const lastChecked = options.lastChecked ?? hoursAgo(0.2);
+  return {
+    id: `demo-disco-${discoId.toLowerCase()}`,
+    discoId,
+    discoName,
+    serviceType,
+    status: options.status ?? true,
+    lastChecked,
+    successPercentage: options.successPercentage ?? 97.5,
+    failurePercentage: options.failurePercentage ?? 1.2,
+    pendingPercentage: options.pendingPercentage ?? 1.3,
+    providerOnline: options.providerOnline ?? true,
+    displayHealth: options.displayHealth ?? 'healthy',
+    updatedAt: options.updatedAt ?? lastChecked,
+  };
+}
+
 const DEMO_DISCO_STATUSES: DiscoStatusRecord[] = [
-  {
-    id: 'demo-disco-ikedc',
-    discoId: 'IKEDC',
-    discoName: 'Ikeja Electric',
-    serviceType: 'electricity',
-    status: true,
-    lastChecked: hoursAgo(0.2),
+  mockDisco('IKEDC', 'Ikeja Electric', 'electricity', {
     successPercentage: 98.2,
     failurePercentage: 0.7,
     pendingPercentage: 1.1,
-    providerOnline: true,
-    displayHealth: 'healthy',
-    updatedAt: hoursAgo(0.2),
-  },
-  {
-    id: 'demo-disco-ekedc',
-    discoId: 'EKEDC',
-    discoName: 'Eko Electric',
-    serviceType: 'electricity',
-    status: true,
-    lastChecked: hoursAgo(0.2),
+  }),
+  mockDisco('EKEDC', 'Eko Electric', 'electricity', {
     successPercentage: 96.4,
     failurePercentage: 1.6,
     pendingPercentage: 2.0,
-    providerOnline: true,
     displayHealth: 'watch',
-    updatedAt: hoursAgo(0.2),
-  },
-  {
-    id: 'demo-disco-mtn',
-    discoId: 'MTN',
-    discoName: 'MTN',
-    serviceType: 'mobile',
-    status: true,
+  }),
+  mockDisco('AEDC', 'Abuja Electric', 'electricity'),
+  mockDisco('IBEDC', 'Ibadan Electric', 'electricity'),
+  mockDisco('EEDC', 'Enugu Electric', 'electricity'),
+  mockDisco('PHED', 'Port Harcourt Electric', 'electricity'),
+  mockDisco('KEDCO', 'Kano Electric', 'electricity'),
+  mockDisco('KAEDCO', 'Kaduna Electric', 'electricity'),
+  mockDisco('JED', 'Jos Electric', 'electricity'),
+  mockDisco('BEDC', 'Benin Electric', 'electricity'),
+  mockDisco('MTN', 'MTN', 'mobile', {
     lastChecked: hoursAgo(0.3),
     successPercentage: 99.1,
     failurePercentage: 0.4,
     pendingPercentage: 0.5,
-    providerOnline: true,
-    displayHealth: 'healthy',
-    updatedAt: hoursAgo(0.3),
-  },
-  {
-    id: 'demo-disco-dstv',
-    discoId: 'DSTV',
-    discoName: 'DStv',
-    serviceType: 'cable',
+  }),
+  mockDisco('GLO', 'Glo', 'mobile', { lastChecked: hoursAgo(0.3) }),
+  mockDisco('AIRTEL', 'Airtel', 'mobile', { lastChecked: hoursAgo(0.3) }),
+  mockDisco('ETISALAT', '9mobile', 'mobile', { lastChecked: hoursAgo(0.3) }),
+  mockDisco('DSTV', 'DStv', 'cable', {
     status: false,
     lastChecked: hoursAgo(0.4),
     successPercentage: 94.5,
@@ -59,28 +64,10 @@ const DEMO_DISCO_STATUSES: DiscoStatusRecord[] = [
     pendingPercentage: 3.0,
     providerOnline: false,
     displayHealth: 'degraded',
-    updatedAt: hoursAgo(0.4),
-  },
+  }),
+  mockDisco('GOTV', 'GOtv', 'cable', { lastChecked: hoursAgo(0.4) }),
 ];
 
 export function getMockDiscoStatuses(): DiscoStatusRecord[] {
   return DEMO_DISCO_STATUSES.map((item) => ({ ...item }));
-}
-
-export function getMockDiscoStatusHistory(discoId: string): DiscoStatusRecord[] {
-  const current = DEMO_DISCO_STATUSES.find(
-    (item) => item.discoId.toLowerCase() === discoId.toLowerCase()
-  );
-  if (!current) return [];
-  return [
-    { ...current },
-    {
-      ...current,
-      id: `${current.id}-prev`,
-      lastChecked: hoursAgo(6),
-      updatedAt: hoursAgo(6),
-      successPercentage:
-        current.successPercentage != null ? Math.max(current.successPercentage - 1.4, 0) : null,
-    },
-  ];
 }

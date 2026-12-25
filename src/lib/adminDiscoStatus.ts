@@ -6,10 +6,7 @@ import {
   redirectToSignIn,
 } from '@/lib/adminAuth';
 import { getAdminDemoMode } from '@/lib/adminDemoMode';
-import {
-  getMockDiscoStatusHistory,
-  getMockDiscoStatuses,
-} from '@/data/adminDiscoStatusMock';
+import { getMockDiscoStatuses } from '@/data/adminDiscoStatusMock';
 
 export type DiscoStatusRecord = {
   id: string;
@@ -130,13 +127,4 @@ export async function checkDiscoStatuses(): Promise<DiscoStatusRecord[]> {
   }
   await discoRequest('/check', { method: 'POST' });
   return getDiscoStatuses();
-}
-
-export async function getDiscoStatusHistory(discoId: string): Promise<DiscoStatusRecord[]> {
-  if (getAdminDemoMode()) {
-    return getMockDiscoStatusHistory(discoId);
-  }
-  const body = await discoRequest(`/history/${encodeURIComponent(discoId)}`);
-  const rows = Array.isArray(body.data) ? body.data : [];
-  return rows.map((row) => normalizeDiscoStatus(row as Record<string, unknown>));
 }

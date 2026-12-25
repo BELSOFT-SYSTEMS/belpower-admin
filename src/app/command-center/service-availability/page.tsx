@@ -26,6 +26,8 @@ const HEALTH_ICONS = {
   offline: FaTimesCircle,
 } as const;
 
+const DISCO_PAGE_SIZE = 10;
+
 function formatPercent(value: number | null | undefined) {
   return value == null ? '—' : `${value}%`;
 }
@@ -54,6 +56,7 @@ export default function ServiceAvailabilityPage() {
   const canCheckDisco = canAccess('disco.manage');
   const [activeFilter, setActiveFilter] = useState<ReliabilityFilter>('ALL');
   const [networkOpen, setNetworkOpen] = useState(false);
+  const [discoPage, setDiscoPage] = useState(1);
 
   const { data, isLoading, isRefreshing, error, refresh } = useAdminServiceReliability({
     enabled: canViewPage,
@@ -64,6 +67,13 @@ export default function ServiceAvailabilityPage() {
     if (!data) return [];
     return filterReliabilityProviders(data.providers, activeFilter);
   }, [data, activeFilter]);
+
+  const discoTotalPages = Math.max(1, Math.ceil(disco.items.length / DISCO_PAGE_SIZE));
+  const discoPageSafe = Math.min(discoPage, discoTotalPages);
+  const pagedDiscoItems = useMemo(() => {
+    const start = (discoPageSafe - 1) * DISCO_PAGE_SIZE;
+    return disco.items.slice(start, start + DISCO_PAGE_SIZE);
+  }, [disco.items, discoPageSafe]);
 
   const network = data?.networkAvailability ?? null;
   const NetworkHealthIcon = network ? HEALTH_ICONS[network.health] : FaCircle;
@@ -390,11 +400,10 @@ export default function ServiceAvailabilityPage() {
                     <th>Failure</th>
                     <th>Pending</th>
                     <th>Last checked</th>
-                    <th>History</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {disco.items.map((item) => (
+                  {pagedDiscoItems.map((item) => (
                     <tr key={item.id}>
                       <td>
                         <strong>{item.discoName}</strong>
@@ -413,15 +422,6 @@ export default function ServiceAvailabilityPage() {
                       <td>{formatPercent(item.failurePercentage)}</td>
                       <td>{formatPercent(item.pendingPercentage)}</td>
                       <td>{item.lastChecked ? formatAdminDateTime(item.lastChecked) : '—'}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="disco_history_btn"
-                          onClick={() => void disco.loadHistory(item.discoId)}
-                        >
-                          View
-                        </button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -429,41 +429,33 @@ export default function ServiceAvailabilityPage() {
             </div>
           )}
 
-          {disco.selectedDiscoId ? (
-            <div className="disco_history_panel">
-              <h3>History · {disco.selectedDiscoId}</h3>
-              {disco.isHistoryLoading ? (
-                <p className="empty_fallback">Loading history…</p>
-              ) : disco.history.length === 0 ? (
-                <p className="empty_fallback">No history recorded for this provider.</p>
-              ) : (
-                <table className="admin_data_table">
-                  <thead>
-                    <tr>
-                      <th>Checked</th>
-                      <th>Status</th>
-                      <th>Success</th>
-                      <th>Failure</th>
-                      <th>Pending</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {disco.history.map((row) => (
-                      <tr key={`${row.id}-${row.updatedAt ?? row.lastChecked ?? ''}`}>
-                        <td>
-                          {row.lastChecked || row.updatedAt
-                            ? formatAdminDateTime(row.lastChecked || row.updatedAt || '')
-                            : '—'}
-                        </td>
-                        <td>{row.status ? 'Available' : 'Down'}</td>
-                        <td>{formatPercent(row.successPercentage)}</td>
-                        <td>{formatPercent(row.failurePercentage)}</td>
-                        <td>{formatPercent(row.pendingPercentage)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+          {!disco.isLoading && disco.items.length > 0 ? (
+            <div className="disco_status_pagination">
+              <p>
+                {(discoPageSafe - 1) * DISCO_PAGE_SIZE + 1}–
+                {Math.min(discoPageSafe * DISCO_PAGE_SIZE, disco.items.length)} of {disco.items.length}
+              </p>
+              <div className="disco_status_pagination_actions">
+                <button
+                  type="button"
+                  className="service_refresh_btn"
+                  disabled={discoPageSafe <= 1}
+                  onClick={() => setDiscoPage(Math.max(1, discoPageSafe - 1))}
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {discoPageSafe} of {discoTotalPages}
+                </span>
+                <button
+                  type="button"
+                  className="service_refresh_btn"
+                  disabled={discoPageSafe >= discoTotalPages}
+                  onClick={() => setDiscoPage(Math.min(discoTotalPages, discoPageSafe + 1))}
+                >
+                  Next
+                </button>
+              </div>
             </div>
           ) : null}
         </section>
