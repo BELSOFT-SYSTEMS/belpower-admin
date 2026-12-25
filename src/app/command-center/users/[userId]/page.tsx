@@ -783,6 +783,12 @@ function UserDetailContent({
                   >
                     Open in transactions
                   </Link>
+                  <Link
+                    href={`/command-center/schedules?userId=${encodeURIComponent(detail.id)}`}
+                    className="tab_hint_link"
+                  >
+                    View scheduled purchases
+                  </Link>
                 </div>
               )}
             </div>

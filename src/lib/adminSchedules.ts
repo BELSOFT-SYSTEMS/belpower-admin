@@ -12,6 +12,7 @@ import {
 } from '@/lib/normalizeAdminSchedules';
 import type {
   AdminBillSchedule,
+  AdminScheduleAudience,
   ScheduleHistoryItem,
   SchedulesListData,
   SchedulesListParams,
@@ -77,6 +78,13 @@ async function scheduleRequest<T>(path: string, init?: RequestInit): Promise<T> 
   return body.data as T;
 }
 
+function scheduleBasePath(audience: AdminScheduleAudience = 'users', scheduleId?: string): string {
+  if (audience === 'businesses') {
+    return scheduleId ? `schedules/businesses/${scheduleId}` : 'schedules/businesses';
+  }
+  return scheduleId ? `schedules/${scheduleId}` : 'schedules';
+}
+
 export function buildSchedulesListQuery(params: SchedulesListParams): URLSearchParams {
   const query = new URLSearchParams({
     page: String(params.page ?? 1),
@@ -86,7 +94,9 @@ export function buildSchedulesListQuery(params: SchedulesListParams): URLSearchP
   if (params.search?.trim()) query.set('search', params.search.trim());
   if (params.status) query.set('status', params.status);
   if (params.serviceType) query.set('service_type', params.serviceType);
+  if (params.frequency) query.set('frequency', params.frequency);
   if (params.userId?.trim()) query.set('userId', params.userId.trim());
+  if (params.businessId?.trim()) query.set('businessId', params.businessId.trim());
 
   return query;
 }
@@ -95,68 +105,83 @@ export async function getSchedulesList(params: SchedulesListParams): Promise<Sch
   if (getAdminDemoMode()) {
     return getMockSchedulesList(params);
   }
+  const audience = params.audience ?? 'users';
   const query = buildSchedulesListQuery(params);
   const data = await scheduleRequest<{
     schedules?: Array<Record<string, unknown>>;
+    stats?: SchedulesListData['stats'];
     pagination?: {
       total?: number;
       page?: number;
       limit?: number;
       total_pages?: number;
     };
-  }>(`schedules?${query.toString()}`);
+  }>(`${scheduleBasePath(audience)}?${query.toString()}`);
 
-  return normalizeSchedulesList(
-    data as Parameters<typeof normalizeSchedulesList>[0]
-  );
+  return normalizeSchedulesList(data, audience);
 }
 
-export async function getScheduleDetail(scheduleId: string): Promise<AdminBillSchedule> {
+export async function getScheduleDetail(
+  scheduleId: string,
+  audience: AdminScheduleAudience = 'users'
+): Promise<AdminBillSchedule> {
   if (getAdminDemoMode()) {
-    return getMockScheduleDetail(scheduleId);
+    return getMockScheduleDetail(scheduleId, audience);
   }
   const data = await scheduleRequest<{ schedule?: Record<string, unknown> }>(
-    `schedules/${scheduleId}`
+    scheduleBasePath(audience, scheduleId)
   );
-  return normalizeAdminSchedule((data.schedule ?? {}) as Parameters<typeof normalizeAdminSchedule>[0]);
+  return normalizeAdminSchedule((data.schedule ?? {}) as Record<string, unknown>, audience);
 }
 
-export async function getScheduleHistory(scheduleId: string): Promise<ScheduleHistoryItem[]> {
+export async function getScheduleHistory(
+  scheduleId: string,
+  audience: AdminScheduleAudience = 'users'
+): Promise<ScheduleHistoryItem[]> {
   if (getAdminDemoMode()) {
-    return getMockScheduleHistory(scheduleId);
+    return getMockScheduleHistory(scheduleId, audience);
   }
   const data = await scheduleRequest<{ history?: Array<Record<string, unknown>> }>(
-    `schedules/${scheduleId}/history`
+    `${scheduleBasePath(audience, scheduleId)}/history`
   );
-  return normalizeScheduleHistory((data.history ?? []) as Parameters<typeof normalizeScheduleHistory>[0]);
+  return normalizeScheduleHistory((data.history ?? []) as Array<Record<string, unknown>>);
 }
 
-export async function pauseAdminSchedule(scheduleId: string): Promise<AdminBillSchedule> {
+export async function pauseAdminSchedule(
+  scheduleId: string,
+  audience: AdminScheduleAudience = 'users'
+): Promise<AdminBillSchedule> {
   if (getAdminDemoMode()) {
-    return mockPauseSchedule(scheduleId);
+    return mockPauseSchedule(scheduleId, audience);
   }
   const data = await scheduleRequest<{ schedule?: Record<string, unknown> }>(
-    `schedules/${scheduleId}/pause`,
+    `${scheduleBasePath(audience, scheduleId)}/pause`,
     { method: 'PATCH' }
   );
-  return normalizeAdminSchedule((data.schedule ?? {}) as Parameters<typeof normalizeAdminSchedule>[0]);
+  return normalizeAdminSchedule((data.schedule ?? {}) as Record<string, unknown>, audience);
 }
 
-export async function resumeAdminSchedule(scheduleId: string): Promise<AdminBillSchedule> {
+export async function resumeAdminSchedule(
+  scheduleId: string,
+  audience: AdminScheduleAudience = 'users'
+): Promise<AdminBillSchedule> {
   if (getAdminDemoMode()) {
-    return mockResumeSchedule(scheduleId);
+    return mockResumeSchedule(scheduleId, audience);
   }
   const data = await scheduleRequest<{ schedule?: Record<string, unknown> }>(
-    `schedules/${scheduleId}/resume`,
+    `${scheduleBasePath(audience, scheduleId)}/resume`,
     { method: 'PATCH' }
   );
-  return normalizeAdminSchedule((data.schedule ?? {}) as Parameters<typeof normalizeAdminSchedule>[0]);
+  return normalizeAdminSchedule((data.schedule ?? {}) as Record<string, unknown>, audience);
 }
 
-export async function cancelAdminSchedule(scheduleId: string): Promise<void> {
+export async function cancelAdminSchedule(
+  scheduleId: string,
+  audience: AdminScheduleAudience = 'users'
+): Promise<void> {
   if (getAdminDemoMode()) {
-    mockCancelSchedule(scheduleId);
+    mockCancelSchedule(scheduleId, audience);
     return;
   }
-  await scheduleRequest(`schedules/${scheduleId}`, { method: 'DELETE' });
+  await scheduleRequest(scheduleBasePath(audience, scheduleId), { method: 'DELETE' });
 }

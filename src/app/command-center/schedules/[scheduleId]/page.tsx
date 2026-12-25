@@ -1,13 +1,13 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
+import { Suspense, use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { FaArrowLeft, FaPause, FaPlay, FaTrash } from 'react-icons/fa';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { FaPause, FaPlay, FaTrash } from 'react-icons/fa';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import '@/styles/adminSchedules.css';
-import '@/styles/adminShared.css';
+import { AdminBackButton } from '@/components/admin/ui/AdminBackButton';
 import { AdminConfirmModal } from '@/components/admin/admins/AdminConfirmModal';
 import { AdminCriticalAlert } from '@/components/admin/ui/AdminCriticalAlert';
 import { useAdminAuth } from '@/context/AdminAuthContext';
@@ -23,21 +23,27 @@ import { formatAdminDateTime } from '@/utils/formatAdminDate';
 import { formatPrice } from '@/utils/FormatPrice';
 import {
   formatPauseReason,
+  formatScheduleFrequency,
   formatScheduleStatusLabel,
   formatServiceTypeLabel,
+  scheduleOwnerMeta,
+  scheduleOwnerName,
+  scheduleRecipientLabel,
   scheduleStatusClass,
 } from '@/utils/adminScheduleDisplay';
-import type { AdminBillSchedule, ScheduleHistoryItem } from '@/types/adminSchedules';
+import type {
+  AdminBillSchedule,
+  AdminScheduleAudience,
+  ScheduleHistoryItem,
+} from '@/types/adminSchedules';
 
 type PendingAction = 'pause' | 'resume' | 'cancel';
 
-export default function ScheduleDetailPage({
-  params,
-}: {
-  params: Promise<{ scheduleId: string }>;
-}) {
-  const { scheduleId } = use(params);
+function ScheduleDetailContent({ scheduleId }: { scheduleId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const audience: AdminScheduleAudience =
+    searchParams.get('audience') === 'businesses' ? 'businesses' : 'users';
   const { admin, canAccess } = useAdminAuth();
   const canManageActions = canManageScheduleActions(admin);
 
@@ -53,8 +59,8 @@ export default function ScheduleDetailPage({
     setError(null);
     try {
       const [detail, historyRows] = await Promise.all([
-        getScheduleDetail(scheduleId),
-        getScheduleHistory(scheduleId),
+        getScheduleDetail(scheduleId, audience),
+        getScheduleHistory(scheduleId, audience),
       ]);
       setSchedule(detail);
       setHistory(historyRows);
@@ -65,7 +71,7 @@ export default function ScheduleDetailPage({
     } finally {
       setIsLoading(false);
     }
-  }, [scheduleId]);
+  }, [scheduleId, audience]);
 
   useEffect(() => {
     load();
@@ -76,15 +82,19 @@ export default function ScheduleDetailPage({
     setIsSubmitting(true);
     try {
       if (pendingAction === 'pause') {
-        await pauseAdminSchedule(schedule.id);
+        await pauseAdminSchedule(schedule.id, audience);
         toast.success('Schedule paused');
       } else if (pendingAction === 'resume') {
-        await resumeAdminSchedule(schedule.id);
+        await resumeAdminSchedule(schedule.id, audience);
         toast.success('Schedule resumed');
       } else {
-        await cancelAdminSchedule(schedule.id);
+        await cancelAdminSchedule(schedule.id, audience);
         toast.success('Schedule cancelled');
-        router.push('/command-center/schedules');
+        router.push(
+          audience === 'businesses'
+            ? '/command-center/schedules?audience=businesses'
+            : '/command-center/schedules'
+        );
         return;
       }
       setPendingAction(null);
@@ -108,7 +118,7 @@ export default function ScheduleDetailPage({
 
   if (isLoading) {
     return (
-      <div className="admin_loading_center" style={{ minHeight: '40vh' }}>
+      <div className="admin_schedules_loading">
         <Loader2 className="animate-spin" size={32} />
       </div>
     );
@@ -124,139 +134,177 @@ export default function ScheduleDetailPage({
     );
   }
 
-  const userName = schedule.user
-    ? `${schedule.user.firstName} ${schedule.user.lastName}`.trim() || schedule.user.email
-    : 'Unknown user';
+  const ownerHref =
+    audience === 'businesses' && schedule.business?.id
+      ? `/command-center/businesses/${schedule.business.id}`
+      : schedule.user?.id
+        ? `/command-center/users/${schedule.user.id}`
+        : null;
 
   return (
-    <div className="admin_page">
-      <div className="admin_page_header">
-        <Link href="/command-center/schedules" className="admin_back_link">
-          <FaArrowLeft /> Back to schedules
-        </Link>
+    <div className="admin_schedule_detail_page">
+      <div className="admin_schedule_detail_top">
+        <AdminBackButton
+          defaultHref={
+            audience === 'businesses'
+              ? '/command-center/schedules?audience=businesses'
+              : '/command-center/schedules'
+          }
+          defaultLabel="Back to schedules"
+        />
         {canManageActions ? (
-        <div className="admin_page_header_actions">
-          {schedule.status === 'active' && (
-            <button type="button" className="btn_secondary" onClick={() => setPendingAction('pause')}>
-              <FaPause className="inline mr-1" /> Pause
-            </button>
-          )}
-          {schedule.status === 'paused' && (
-            <button type="button" className="btn_secondary" onClick={() => setPendingAction('resume')}>
-              <FaPlay className="inline mr-1" /> Resume
-            </button>
-          )}
-          {schedule.status !== 'cancelled' && schedule.status !== 'completed' && (
-            <button
-              type="button"
-              className="btn_danger"
-              onClick={() => setPendingAction('cancel')}
-            >
-              <FaTrash className="inline mr-1" /> Cancel
-            </button>
-          )}
-        </div>
+          <div className="admin_schedule_detail_actions">
+            {schedule.status === 'active' ? (
+              <button type="button" className="btn_secondary" onClick={() => setPendingAction('pause')}>
+                <FaPause className="inline mr-1" /> Pause
+              </button>
+            ) : null}
+            {schedule.status === 'paused' ? (
+              <button type="button" className="btn_secondary" onClick={() => setPendingAction('resume')}>
+                <FaPlay className="inline mr-1" /> Resume
+              </button>
+            ) : null}
+            {schedule.status !== 'cancelled' && schedule.status !== 'completed' ? (
+              <button type="button" className="btn_danger" onClick={() => setPendingAction('cancel')}>
+                <FaTrash className="inline mr-1" /> Cancel
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
-      <div className="admin_detail_header">
-        <h1>{formatServiceTypeLabel(schedule.serviceType)} schedule</h1>
-        <span className={scheduleStatusClass(schedule.status)}>
-          {formatScheduleStatusLabel(schedule.status)}
-        </span>
+      <div className="admin_schedule_detail_hero">
+        <div>
+          <p className="admin_schedule_kicker">
+            {audience === 'businesses' ? 'Business schedule' : 'User schedule'}
+          </p>
+          <h1>
+            {formatServiceTypeLabel(schedule.serviceType)} · {schedule.serviceProvider}
+          </h1>
+          <p className="admin_schedule_sub">
+            {scheduleOwnerName(schedule)} · {scheduleOwnerMeta(schedule)}
+          </p>
+        </div>
+        <div>
+          <p className="admin_schedule_amount">{formatPrice(Number(schedule.amount))}</p>
+          <span className={scheduleStatusClass(schedule.status)}>
+            {formatScheduleStatusLabel(schedule.status)}
+          </span>
+        </div>
       </div>
+
+      {schedule.status === 'paused' && schedule.pauseReason ? (
+        <p className="admin_schedule_note is_pause">
+          {formatPauseReason(schedule.pauseReason)}
+        </p>
+      ) : null}
+      {schedule.lastError ? (
+        <p className="admin_schedule_note is_error">Last error: {schedule.lastError}</p>
+      ) : null}
 
       <div className="admin_schedule_detail_grid">
         <div className="admin_schedule_detail_card">
-          <h3>Amount</h3>
-          <p>{formatPrice(Number(schedule.amount))}</p>
+          <h3>{scheduleRecipientLabel(schedule)}</h3>
+          <p>{schedule.recipient}</p>
+          {schedule.planName ? <p>{schedule.planName}</p> : null}
         </div>
         <div className="admin_schedule_detail_card">
           <h3>Frequency</h3>
-          <p className="capitalize">{schedule.scheduleFrequency}</p>
+          <p>{formatScheduleFrequency(schedule.scheduleFrequency, schedule.customDays)}</p>
         </div>
         <div className="admin_schedule_detail_card">
           <h3>Next run</h3>
-          <p>{formatAdminDateTime(schedule.nextPurchase)}</p>
+          <p>{formatAdminDateTime(schedule.nextRunAt || schedule.nextPurchase)}</p>
         </div>
         <div className="admin_schedule_detail_card">
-          <h3>Provider / recipient</h3>
-          <p>{schedule.serviceProvider}</p>
-          <p>{schedule.recipient}</p>
+          <h3>Last run</h3>
+          <p>{formatAdminDateTime(schedule.lastRunAt || schedule.lastPurchase)}</p>
         </div>
-        {schedule.planName ? (
-          <div className="admin_schedule_detail_card">
-            <h3>Plan</h3>
-            <p>{schedule.planName}</p>
-          </div>
-        ) : null}
-        {schedule.pauseReason ? (
-          <div className="admin_schedule_detail_card">
-            <h3>Pause reason</h3>
-            <p>{formatPauseReason(schedule.pauseReason)}</p>
-          </div>
-        ) : null}
-        {schedule.lastError ? (
-          <div className="admin_schedule_detail_card">
-            <h3>Last error</h3>
-            <p>{schedule.lastError}</p>
-          </div>
-        ) : null}
         <div className="admin_schedule_detail_card">
-          <h3>User</h3>
-          <p>{userName}</p>
-          <p>{schedule.user?.email}</p>
-          {schedule.user?.id ? (
-            <Link href={`/command-center/users/${schedule.user.id}`} className="admin_inline_link">
-              View user profile
-            </Link>
-          ) : null}
+          <h3>Payment</h3>
+          <p className="capitalize">{schedule.paymentMethod || 'wallet'}</p>
         </div>
+        <div className="admin_schedule_detail_card">
+          <h3>Retries</h3>
+          <p>
+            {schedule.retryCount ?? 0} of {schedule.maxRetries ?? 3}
+          </p>
+        </div>
+        <div className="admin_schedule_detail_card">
+          <h3>{audience === 'businesses' ? 'Business' : 'User'}</h3>
+          <p>{scheduleOwnerName(schedule)}</p>
+          <p>{audience === 'businesses' ? schedule.business?.email : schedule.user?.email}</p>
+          {ownerHref ? <Link href={ownerHref}>Open profile</Link> : null}
+        </div>
+        {audience === 'businesses' ? (
+          <div className="admin_schedule_detail_card">
+            <h3>Wallet / branch</h3>
+            <p>{schedule.branch?.name || 'Company wallet'}</p>
+            {schedule.createdBy ? (
+              <p>
+                Created by {`${schedule.createdBy.firstName} ${schedule.createdBy.lastName}`.trim() ||
+                  schedule.createdBy.email}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {schedule.transaction?.id ? (
           <div className="admin_schedule_detail_card">
             <h3>Linked transaction</h3>
             <p>{schedule.transaction.reference || schedule.transaction.orderId}</p>
-            <Link
-              href={`/command-center/transactions/${schedule.transaction.id}`}
-              className="admin_inline_link"
-            >
+            <Link href={`/command-center/transactions/${schedule.transaction.id}`}>
               View transaction
             </Link>
           </div>
         ) : null}
+        {schedule.vendType ? (
+          <div className="admin_schedule_detail_card">
+            <h3>Vend type</h3>
+            <p className="capitalize">{schedule.vendType}</p>
+          </div>
+        ) : null}
+        {audience === 'users' && schedule.isNotificationEnabled != null ? (
+          <div className="admin_schedule_detail_card">
+            <h3>Reminders</h3>
+            <p>
+              {schedule.isNotificationEnabled
+                ? `${schedule.notificationDaysBefore ?? 1} day${
+                    (schedule.notificationDaysBefore ?? 1) === 1 ? '' : 's'
+                  } before`
+                : 'Off'}
+            </p>
+          </div>
+        ) : null}
       </div>
 
-      <div className="admin_section">
+      <div className="admin_schedule_history">
         <h2>Execution history</h2>
-        {history.length === 0 ? (
-          <p className="admin_muted">No execution history yet.</p>
+        {audience === 'businesses' && history.length === 0 ? (
+          <p className="admin_schedule_muted">
+            Business schedule runs are stored on the schedule. Purchase history will appear here once
+            execution records are linked.
+          </p>
+        ) : history.length === 0 ? (
+          <p className="admin_schedule_muted">No execution history yet.</p>
         ) : (
-          <table className="admin_schedule_history_table">
-            <thead>
-              <tr>
-                <th>Reference</th>
-                <th>Status</th>
-                <th>Amount</th>
-                <th>Created</th>
-                <th>Completed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <Link href={`/command-center/transactions/${item.id}`} className="admin_inline_link">
-                      {item.reference || item.orderId || item.id.slice(0, 8)}
-                    </Link>
-                  </td>
-                  <td>{item.status}</td>
-                  <td>{formatPrice(Number(item.amount))}</td>
-                  <td>{formatAdminDateTime(item.createdAt)}</td>
-                  <td>{item.completedAt ? formatAdminDateTime(item.completedAt) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="admin_schedule_history_list">
+            {history.map((item) => (
+              <article key={item.id} className="admin_schedule_history_row">
+                <div>
+                  <Link href={`/command-center/transactions/${item.id}`}>
+                    {item.reference || item.orderId || item.id.slice(0, 8)}
+                  </Link>
+                  <p>{formatAdminDateTime(item.createdAt)}</p>
+                  {item.failureReason ? <p className="is_error">{item.failureReason}</p> : null}
+                </div>
+                <div>
+                  <strong>{formatPrice(Number(item.amount))}</strong>
+                  <span className="capitalize">{item.status}</span>
+                  <p>{item.completedAt ? formatAdminDateTime(item.completedAt) : 'Pending completion'}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         )}
       </div>
 
@@ -271,7 +319,7 @@ export default function ScheduleDetailPage({
         }
         message={
           pendingAction === 'pause'
-            ? 'This schedule will stop running until resumed. The user will be notified.'
+            ? 'This schedule will stop running until resumed. The customer will be notified when this is a user schedule.'
             : pendingAction === 'resume'
               ? 'This schedule will resume on its next run date.'
               : 'This will permanently cancel the schedule. This action cannot be undone.'
@@ -282,5 +330,24 @@ export default function ScheduleDetailPage({
         onConfirm={runAction}
       />
     </div>
+  );
+}
+
+export default function ScheduleDetailPage({
+  params,
+}: {
+  params: Promise<{ scheduleId: string }>;
+}) {
+  const { scheduleId } = use(params);
+  return (
+    <Suspense
+      fallback={
+        <div className="admin_schedules_loading">
+          <Loader2 className="animate-spin" size={32} />
+        </div>
+      }
+    >
+      <ScheduleDetailContent scheduleId={scheduleId} />
+    </Suspense>
   );
 }
