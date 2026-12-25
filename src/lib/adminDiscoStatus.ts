@@ -55,10 +55,15 @@ function normalizeDiscoStatus(raw: Record<string, unknown>): DiscoStatusRecord {
     discoName: String(raw.discoName ?? raw.disco_name ?? raw.discoId ?? raw.disco_id ?? 'Unknown'),
     serviceType: String(raw.serviceType ?? raw.service_type ?? ''),
     status: Boolean(raw.status),
-    lastChecked:
-      typeof (raw.lastChecked ?? raw.last_checked) === 'string'
-        ? String(raw.lastChecked ?? raw.last_checked)
-        : null,
+    lastChecked: (() => {
+      const value = raw.lastChecked ?? raw.last_checked;
+      if (value == null || value === '') return null;
+      if (typeof value === 'string') return value;
+      if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return value.toISOString();
+      }
+      return String(value);
+    })(),
     successPercentage: toNumber(raw.successPercentage ?? raw.success_percentage),
     failurePercentage: toNumber(raw.failurePercentage ?? raw.failure_percentage),
     pendingPercentage: toNumber(raw.pendingPercentage ?? raw.pending_percentage),

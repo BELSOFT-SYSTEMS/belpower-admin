@@ -11,6 +11,9 @@ const WALL_CLOCK_PATTERN = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(\.\d{1,9})?)
 const ISO_WITHOUT_TZ =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?$/;
 
+/** Date-only values from legacy DATE columns (e.g. disco_status.last_checked). */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 const HAS_TIMEZONE = /(Z|[+-]\d{2}:?\d{2}(:?\d{2})?)$/i;
 
 function warnInDev(message: string, value: string) {
@@ -31,6 +34,11 @@ function normalizeApiIso(trimmed: string): string | null {
   if (ISO_WITHOUT_TZ.test(trimmed)) {
     warnInDev('Treating timezone-less ISO datetime as UTC:', trimmed);
     return `${trimmed}Z`;
+  }
+
+  if (DATE_ONLY.test(trimmed)) {
+    warnInDev('Treating date-only value as UTC midnight:', trimmed);
+    return `${trimmed}T00:00:00Z`;
   }
 
   warnInDev('Unrecognized API datetime format:', trimmed);
