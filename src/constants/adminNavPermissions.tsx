@@ -11,7 +11,6 @@ import {
   FaBell,
   FaShieldAlt,
   FaHandshake,
-  FaCalendarAlt,
   FaBuilding,
   FaChartPie,
 } from 'react-icons/fa';
@@ -45,12 +44,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     name: 'Wallet',
     href: '/command-center/wallet',
     icon: <FaWallet className="w-5 h-5" />,
-    permission: 'transactions.list',
-  },
-  {
-    name: 'Schedules',
-    href: '/command-center/schedules',
-    icon: <FaCalendarAlt className="w-5 h-5" />,
     permission: 'transactions.list',
   },
   {

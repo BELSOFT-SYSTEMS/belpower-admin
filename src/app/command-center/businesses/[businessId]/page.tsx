@@ -276,17 +276,6 @@ export default function BusinessDetailPage() {
 
         {tab === 'overview' ? (
           <div className="tab_panel overview_tab">
-            {canAccess('transactions.list') ? (
-              <p className="tab_hint">
-                <Link
-                  href={`/command-center/schedules?audience=businesses&businessId=${encodeURIComponent(business.id)}`}
-                  className="tab_hint_link"
-                >
-                  View scheduled purchases
-                </Link>
-              </p>
-            ) : null}
-
             <section className="detail_panel overview_account_panel">
               <h2 className="overview_section_title">Company</h2>
               <div className="overview_fields_grid">

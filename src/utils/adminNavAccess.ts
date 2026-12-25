@@ -10,7 +10,7 @@ import { canAccessAdminManagement } from '@/utils/adminManagementAccess';
 import { isSuperAdminActor } from '@/utils/adminInternalTestAccess';
 import { isPublicAdminRoute } from '@/utils/adminPublicRoutes';
 
-const HIDDEN_ADMIN_PATHS = ['/command-center/messages'] as const;
+const HIDDEN_ADMIN_PATHS = ['/command-center/messages', '/command-center/schedules'] as const;
 
 export function canAccessPermission(
   admin: AdminProfile | null,
